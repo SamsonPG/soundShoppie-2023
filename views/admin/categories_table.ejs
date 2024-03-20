@@ -1,0 +1,151 @@
+<%- include('../layout/partials/adminHeader') -%>
+
+<div class=""><div id="app" class="">
+  <!-- Categories table -->
+  <div
+    class="d-flex justify-content-center align-items-center flex-column mt-5"
+  ><p class="h3 text-black">Categories</p></div>
+    <div class="col-lg-12 col-xs-12">
+      <div class="table-responsive userform">
+        <% if (message) { %>
+        <div
+          class="alert alert-dismissible fade show alert-<%= message.type %>"
+          role="alert"
+        >
+          <button
+            class="btn-close"
+            type="button"
+            data-bs-dismiss="alert"
+            aria-label="Close"
+          ></button>
+          <strong><%= message.message %></strong>
+        </div>
+        <% } %>
+        <div class="text-start">
+          <a href="/category/add" class="btn btn-primary">Add Categories</a>
+        </div>
+        <div class="table-responsive">
+          <table id="example" class="table table-hover text-center">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Offer</th>
+                <th>Description</th>
+                <th>Status</th>
+                <th>Actions</th>
+               
+              </tr>
+            </thead>
+            <tbody>
+              <% categories.forEach((category, index) => { %>
+              <tr class="align-middle">
+                <td><%= index + 1 %></td>
+                <td> <strong><i class="fa-solid fa-puzzle-piece"></i> : </strong><%= category.name %></td>
+                <td> <strong><i class="fa-solid fa-tag"></i> : </strong><%= category.offerpercentage %></td>
+                 <!-- <td><%= category.description %></td> -->
+       
+                 <td>
+                  <!-- Display the first 100 characters of the description -->
+                  <span class="short-description"><%= category.description.slice(0, 100) %></span>
+                
+                  <!-- Hidden element with the full description -->
+                  <span class="full-description" style="display: none;"><%= category.description %></span>
+                
+                  <!-- Read More link -->
+                  <a href="#" class="read-more-link" onclick="toggleDescription(event)">Read More</a>
+                </td>
+                
+
+                <td>
+                  <% if (category.status=== "active") { %>
+                  <span class="badge bg-success">Active</span>
+                  <% } else { %>
+                  <span class="badge bg-danger">Inactive</span>
+                  <% } %>
+                </td>
+                <td>
+                  <a href="/category/edit/<%= category._id %>" class="text-success">
+                    <i class="fas fa-edit fa-lg mx-1"></i>
+                  </a>
+       
+                  <a href="/category/delete/<%= category._id %>" class="text-danger" onclick="return confirm('Are you sure you want to delete this <%= category.name %> category?');" data-bs-target="#deleteCategoryModal-<%= category._id %>">
+                    <i class="fas fa-trash fa-lg mx-1"></i>
+                  </a>
+                </td>
+              </tr>
+              <% }) %>
+            </tbody>
+          </table>
+          <div class="container ">
+            <button
+            id="downloadPdf"
+            class="btn btn-primary border-0 m-3"
+            style="
+              display: inline-block;
+              margin-top: 10px;
+              margin-bottom: 10px;
+              background-color: #c9bc43;
+              color: #fff;
+              padding: 10px;
+              border-radius: 50px;
+              text-decoration: none;
+              text-align: center;
+              transition: background-color 0.3s ease;
+            "
+            >
+            download PDF
+            </button></div></div>  
+        </div>
+      </div>
+    </div>
+    <div id="pdfHeader" style="display: none"> 
+      <h5 class="pdf-header"><img
+        src="/public/images/SOUNDSHOPPIE LOGO.png"
+        height="50"
+        alt="Logo"
+      />Categories List</h5>
+    </div>
+    <!-- JavaScript -->
+    <script>
+      // Display success message after blocking/unblocking a user
+      const successMsg = document.querySelector(".alert-success");
+      if (successMsg) {
+        setTimeout(() => {
+          successMsg.style.display = "none";
+        }, 3000);
+      }
+
+      // Display error message after blocking/unblocking a user
+      const errorMsg = document.querySelector(".alert-danger");
+      if (errorMsg) {
+        setTimeout(() => {
+          errorMsg.style.display = "none";
+        }, 3000);
+      }
+    </script>  
+  </div>
+ 
+</div></div>
+</div>
+<script>
+  function toggleDescription(event) {
+    event.preventDefault();
+    var shortDescription = event.target.parentElement.querySelector('.short-description');
+    var fullDescription = event.target.parentElement.querySelector('.full-description');
+  
+    if (fullDescription.style.display === 'none') {
+      // If the full description is hidden, show it and hide the short description
+      fullDescription.style.display = 'inline';
+      shortDescription.style.display = 'none';
+      event.target.textContent = 'Read Less';
+    } else {
+      // If the full description is shown, hide it and show the short description
+      fullDescription.style.display = 'none';
+      shortDescription.style.display = 'inline';
+      event.target.textContent = 'Read More';
+    }
+  }
+  </script>
+  
+<%- include('../layout/partials/adminFooter') -%>
