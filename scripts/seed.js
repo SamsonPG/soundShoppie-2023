@@ -49,6 +49,16 @@ const PRODUCTS = [
   ["Mini Portable Speaker Grey", "Speakers", 2999, "Pocket-size speaker with a wrist strap, for walks, picnics and the shower. Photo: Lynda Sanchez on Unsplash.", ["unsplash-WB52caEpmI.jpg"]],
   ["Home Bluetooth Speaker", "Speakers", 8999, "Room-filling speaker with a fabric grille, made for the shelf or the desk. Photo: Jonas Jacobsson on Unsplash.", ["unsplash-VSYq9nS-fY0.jpg"]],
   ["Compact Speaker White", "Speakers", 1999, "Small square speaker with a leather loop, ideal for the bedside. Photo: Nicolas J Leclercq on Unsplash.", ["unsplash-gbG65gRAGx4.jpg"]],
+  ["Classic Wired Earbuds White", "Earphones", 499, "Simple wired earbuds with a 3.5 mm plug, for phones, laptops and long commutes. Photo: Arturo Añez on Unsplash.", ["unsplash-8tl8K-2aINQ.jpg"]],
+  ["Metal In Ear Earphones", "Earphones", 1799, "In-ear earphones with brushed metal housings and a tangle-resistant cable. Photo: Behnam Norouzi on Unsplash.", ["unsplash-qhqFVkrArIA.jpg"]],
+  ["Pro In Ear Monitors", "Earphones", 14999, "Stage-style in-ear monitors with a detachable braided cable and a snug, noise-blocking fit. Photos: Zakir Hussain on Unsplash.", ["unsplash-nbaU01ActXc.jpg", "unsplash-Q4esO4mwiFw.jpg", "unsplash-J5ljA1IiHig.jpg"]],
+  ["Gaming Headset With Mic", "Headphones", 3999, "Over-ear gaming headset with a boom microphone and soft ear cushions for long sessions. Photo: Fausto Sandoval on Unsplash.", ["unsplash-w5m3PIGvkqI.jpg"]],
+  ["Everyday Wireless Headphones", "Headphones", 5999, "Comfortable wireless headphones for work calls, music and everything in between. Photo: Ales Nesetril on Unsplash.", ["unsplash-tSJ6HVplkko.jpg"]],
+  ["Foldable Headphones Black", "Headphones", 2499, "Lightweight headphones that fold flat to slip into a bag. Photo: N1CE on Unsplash.", ["unsplash-z9lkA2Jhyss.jpg"]],
+  ["Noise Cancelling Headphones Matte Black", "Headphones", 14999, "Premium over-ear headphones with a matte finish and active noise cancelling. Photo: Jason Leung on Unsplash.", ["unsplash-xR4JHzr69Og.jpg"]],
+  ["Walnut Headphone Stand", "Accessories", 2999, "Hand-finished walnut stand that keeps headphones off the desk and the headband in shape. Photo: Faizur Rehman on Unsplash.", ["unsplash-SrJA7t3Tsmc.jpg"]],
+  ["Oak Headphone Stand", "Accessories", 1999, "Minimal oak block stand with a curved hanger. Photo: Workperch on Unsplash.", ["unsplash-G8UAl_XAnJs.jpg"]],
+  ["Metal Headphone Stand Black", "Accessories", 1499, "Sturdy black metal stand with a weighted base. Photo: Charles Patterson on Unsplash.", ["unsplash-8NHxsdy_CII.jpg"]],
 ];
 
 // The landing page shows one active carousel and slides through its images; its heading and

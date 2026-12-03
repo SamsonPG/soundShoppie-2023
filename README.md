@@ -23,13 +23,18 @@ recovered, so the catalogue is rebuilt from the original product photos (`script
 
 ### Photo credits
 
-Ten product photos are free photos from [Unsplash](https://unsplash.com) under the
+Twenty product photos are free photos from [Unsplash](https://unsplash.com) under the
 [Unsplash License](https://unsplash.com/license) (free to use; credit not required, given with thanks):
 [Cosmin Ursea](https://unsplash.com/@cosminursea), [Lee Campbell](https://unsplash.com/@leecampbell),
 [Kiran CK](https://unsplash.com/@kiranck123), [C D-X](https://unsplash.com/@cdx2),
 [Yarenci Hdz](https://unsplash.com/@pekeshorked), [Roger Cai](https://unsplash.com/@hi_roger),
 [TheRegisti](https://unsplash.com/@theregisti), [Lynda Sanchez](https://unsplash.com/@naive_eye),
-[Jonas Jacobsson](https://unsplash.com/@jonasjacobsson) and [Nicolas J Leclercq](https://unsplash.com/@nicolasjleclercq).
+[Jonas Jacobsson](https://unsplash.com/@jonasjacobsson) [Nicolas J Leclercq](https://unsplash.com/@nicolasjleclercq), [Arturo Añez](https://unsplash.com/@americanaez225),
+[Behnam Norouzi](https://unsplash.com/@behy_studio), [Zakir Hussain](https://unsplash.com/@zakir_hussain),
+[Fausto Sandoval](https://unsplash.com/@uusaez), [Ales Nesetril](https://unsplash.com/@alesnesetril),
+[N1CE](https://unsplash.com/@n1ce), [Jason Leung](https://unsplash.com/@ninjason),
+[Faizur Rehman](https://unsplash.com/@fazurrehman), [Workperch](https://unsplash.com/@workperch)
+and [Charles Patterson](https://unsplash.com/@charlespatterson).
 Product names are generic and the descriptions are original; the shop is a demo.
 
 ## The 2023 project
