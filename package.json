@@ -36,5 +36,10 @@
   },
   "engines": {
     "node": ">=20.9"
+  },
+  "overrides": {
+    "nodemon": {
+      "minimatch": "^11.0.10"
+    }
   }
 }
