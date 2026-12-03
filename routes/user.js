@@ -527,10 +527,10 @@ userRouter.post(
   refreshUserSession,
   userLoginVerify,
   ownAccount,
-  (req, res, next) =>
-    // PayPal is off in the demo: the retired paypal-rest-sdk flow never executed a payment.
-    req.app.locals.paypalEnabled ? paypalController.payWithPayPal(req, res, next) : res.redirect("/failed")
+  paypalController.payWithPayPal
 );
+// PayPal sends the shopper back here after approving; the server captures and checks it.
+userRouter.get("/paypal/return", refreshUserSession, userLoginVerify, paypalController.paypalReturn);
 
 userRouter.get(
   "/success",

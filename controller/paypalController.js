@@ -1,189 +1,164 @@
-const express = require("express");
+/*
+  PayPal checkout through PayPal's Orders v2 REST API (sandbox unless PAYPAL_MODE=live).
+
+  Rewritten 2026. The 2023 code used paypal-rest-sdk (retired by PayPal), created a payment
+  but never executed it, charged the rupee total as US dollars, hard-coded the return URL to
+  soundshoppie.de and took the wallet balance from the browser. Now:
+    1. payWithPayPal works out the amount on the server (checkoutTotals), saves an unpaid
+       order, creates a PayPal order for that amount and sends the shopper to approve it;
+    2. paypalReturn captures it, checks PayPal says COMPLETED for the same amount, and only
+       then marks the order paid, takes the wallet share and empties the cart.
+  PayPal doesn't take INR for accounts outside India, so the charge is in USD at
+  PAYPAL_INR_PER_USD (a demo rate, default 84).
+*/
 const Cart = require("../models/cart");
 const User = require("../models/users");
-const Product = require("../models/product");
-const Category = require("../models/category");
-const categoryController = require("../controller/categoryController");
-const productController = require("../controller/productController");
-const mongoose = require("mongoose");
-const ObjectId = mongoose.Types.ObjectId;
-const { calculateTotal } = require("../public/script/helper");
-const cartController = require("../controller/cartController");
 const Order = require("../models/order");
 const Wallet = require("../models/wallet");
-const {
-  refreshUserSession,
-  userLoginVerify,
-} = require("../middlewares/middlewares");
-/*
-  PayPal is switched off in the 2026 demo (routes/user.js redirects to /failed and the
-  checkout page hides it): paypal-rest-sdk is retired, pulls in the vulnerable `request`
-  library, and this flow never executed the payment it created. The dependency was
-  removed; this file stays as a record of the 2023 code.
-*/
-let paypal = null;
-try {
-  paypal = require("paypal-rest-sdk");
-  paypal.configure({
-    mode: "sandbox",
-    client_id: process.env.PAYPAL_CLIENT_ID,
-    client_secret: process.env.PAYPAL_CLIENT_SECRET,
+const { checkoutTotals } = require("./checkoutTotals");
+
+const paypalConfigured = () => Boolean(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET);
+const apiBase = () =>
+  process.env.PAYPAL_MODE === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
+const inrPerUsd = () => {
+  const rate = Number(process.env.PAYPAL_INR_PER_USD);
+  return rate > 0 ? rate : 84;
+};
+/** Rupees → the USD string PayPal expects ("12.34"). */
+const toUsd = (inr) => (Math.round((inr / inrPerUsd()) * 100) / 100).toFixed(2);
+
+async function paypalToken() {
+  const basic = Buffer.from(`${process.env.PAYPAL_CLIENT_ID}:${process.env.PAYPAL_CLIENT_SECRET}`).toString("base64");
+  const res = await fetch(`${apiBase()}/v1/oauth2/token`, {
+    method: "POST",
+    headers: { Authorization: `Basic ${basic}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=client_credentials",
   });
-} catch (error) {
-  paypal = null;
+  if (!res.ok) throw new Error(`PayPal auth failed (${res.status})`);
+  return (await res.json()).access_token;
 }
 
-const payWithPayPal = async (req, res, next) => {
+async function paypalApi(path, body) {
+  const res = await fetch(`${apiBase()}${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await paypalToken()}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`PayPal ${path} failed (${res.status}): ${data.name || ""}`);
+  return data;
+}
+
+const payWithPayPal = async (req, res) => {
   try {
-    if (!paypal) return res.redirect("/failed");
-    const userId = req.body.userId;
-    const selectedAddressIndex = req.body.selectedAddressIndex;
-    const selectedPaymentMethod = req.body.paymentMethod;
-    const deductedTotalAmount = req.body.deductedTotalAmount;
-    const walletAmount = req.body.walletAmount;
-    const newWalletBalance = req.body.newWalletBalance;
-    const paymentOption = req.body.paymentOption;
-
+    if (!paypalConfigured()) return res.redirect("/failed");
+    const userId = req.session.user._id;
+    const paymentOption = req.body.paymentOption === "withWallet" ? "withWallet" : "withoutWallet";
     const cart = await Cart.findOne({ user: userId });
-    if (!cart) {
-      throw new Error("Cart not found");
-    }
-
+    if (!cart || !cart.products.length) return res.redirect("/cart");
     const user = await User.findById(userId);
-    if (!user) {
-      throw new Error("User not found");
-    }
+    const address = user && user.addresses[Number(req.body.selectedAddressIndex)];
+    if (!address) return res.redirect(`/user/checkOut/${userId}`);
 
-    const cartProducts = [];
-    for (const productData of cart.products) {
-      const product = await Product.findById(productData.product);
-      if (!product) {
-        throw new Error("Product not found");
-      }
+    const { totalAmount, walletAmount, deductedTotalAmount, newWalletBalance } = await checkoutTotals(userId, cart, paymentOption);
+    const usd = toUsd(deductedTotalAmount);
+    if (Number(usd) < 0.01) return res.redirect("/failed");
 
-      const cartProduct = {
-        product: product,
-        quantity: productData.quantity,
-      };
-
-      cartProducts.push(cartProduct);
-    }
-
-    let totalAmount = 0;
-    for (const cartProduct of cartProducts) {
-      totalAmount += cartProduct.product.price * cartProduct.quantity;
-    }
-
-    const order = new Order({
+    const order = await Order.create({
       user: userId,
       userName: user.name,
       cart: {
-        products: cartProducts,
-        totalAmount: totalAmount,
+        products: cart.products.map((p) => ({ product: p.product, quantity: p.quantity, finalprice: p.finalprice })),
+        totalAmount,
         coupon: cart.coupon,
-        deductedTotalAmount: deductedTotalAmount,
-        walletAmount: walletAmount,
+        walletAmount,
+        deductedTotalAmount,
+        newWalletBalance,
+        paymentOption,
       },
       mobile: user.mobile,
-      address: user.addresses[selectedAddressIndex],
+      address,
       orderStatus: "Processing",
       reason: "",
-      paymentMethod: selectedPaymentMethod,
+      paymentMethod: "PayPal",
+      paymentStatus: "failed", // until paypalReturn captures it
     });
 
+    // Return to this same site, whatever its address is (no hard-coded domain).
+    const base = `${req.protocol}://${req.get("host")}`;
+    const ppOrder = await paypalApi("/v2/checkout/orders", {
+      intent: "CAPTURE",
+      purchase_units: [
+        {
+          reference_id: order._id.toString(),
+          description: "SoundShoppie demo order",
+          amount: { currency_code: "USD", value: usd },
+        },
+      ],
+      application_context: {
+        brand_name: "SoundShoppie (demo)",
+        user_action: "PAY_NOW",
+        shipping_preference: "NO_SHIPPING",
+        return_url: `${base}/paypal/return`,
+        cancel_url: `${base}/cancel`,
+      },
+    });
+    order.paypalOrderId = ppOrder.id;
+    order.paypalAmountUsd = usd;
     await order.save();
-    if (paymentOption === "withWallet") {
-      let wallet = await Wallet.findOne({ owner: userId });
 
-      // Create a new transaction object
-      const transaction = {
-        order: savedOrder._id,
-        walletUpdate: "walletNotCredited",
-      };
-
-      // Update the wallet balance and add the transaction to transactions
-      wallet.balance = newWalletBalance;
-      wallet.transactions.push(transaction);
-      // await wallet.save();
-      try {
-        // Save the wallet
-        const savedWallet = await wallet.save();
-      } catch (error) {}
-    }
-    cart.products = [];
-    cart.totalAmount = 0;
-    cart.coupon = {
-      code: "",
-      discount: 0.0,
-    };
-    await cart.save();
-
-    const createPayPalPayment = () =>
-      new Promise((resolve, reject) => {
-        const create_payment_json = {
-          intent: "sale",
-          payer: {
-            payment_method: "paypal",
-          },
-          redirect_urls: {
-            return_url: "http://soundshoppie.de/success",
-            cancel_url: "http://soundshoppie.de/cancel",
-          },
-          transactions: [
-            {
-              item_list: {
-                items: cartProducts.map((cartProduct) => ({
-                  name: cartProduct.product.name,
-                  sku: cartProduct.product._id.toString(),
-                  price: cartProduct.product.price.toFixed(2),
-                  currency: "USD",
-                  quantity: cartProduct.quantity,
-                })),
-              },
-              amount: {
-                currency: "USD",
-                total: totalAmount.toFixed(2),
-              },
-              description: "Order from your website",
-            },
-          ],
-        };
-
-        paypal.payment.create(create_payment_json, function (error, payment) {
-          if (error) {
-            Order.findByIdAndDelete(order._id)
-              .then(() => {
-                reject(error);
-              })
-              .catch((err) => {
-                reject(error);
-              });
-          } else {
-            let redirectUrl;
-            for (let i = 0; i < payment.links.length; i++) {
-              if (payment.links[i].rel === "approval_url") {
-                redirectUrl = payment.links[i].href;
-                break;
-              }
-            }
-
-            if (redirectUrl) {
-              resolve(redirectUrl);
-            } else {
-              res.redirect("/failed");
-              reject(new Error("Approval URL not found"));
-            }
-          }
-        });
-      });
-
-    const redirectUrl = await createPayPalPayment();
-    res.redirect(redirectUrl);
+    const approve = (ppOrder.links || []).find((l) => l.rel === "approve" || l.rel === "payer-action");
+    if (!approve) throw new Error("PayPal returned no approval link");
+    res.redirect(approve.href);
   } catch (error) {
+    console.error("PayPal order failed:", error.message);
     res.redirect("/failed");
-    next(error); // Pass the error to the error handling middleware
   }
 };
-module.exports = {
-  payWithPayPal,
+
+const paypalReturn = async (req, res) => {
+  try {
+    if (!paypalConfigured()) return res.redirect("/failed");
+    const token = typeof req.query.token === "string" ? req.query.token : "";
+    const userId = req.session.user._id;
+    // The order must be this shopper's and still unpaid.
+    const order = token ? await Order.findOne({ user: userId, paypalOrderId: token, paymentStatus: "failed" }) : null;
+    if (!order) return res.redirect("/failed");
+
+    const capture = await paypalApi(`/v2/checkout/orders/${encodeURIComponent(token)}/capture`);
+    const unit = capture.purchase_units && capture.purchase_units[0];
+    const captured = unit && unit.payments && unit.payments.captures && unit.payments.captures[0];
+    const paid =
+      capture.status === "COMPLETED" &&
+      captured &&
+      captured.status === "COMPLETED" &&
+      captured.amount &&
+      captured.amount.currency_code === "USD" &&
+      captured.amount.value === order.paypalAmountUsd;
+    if (!paid) {
+      console.error("PayPal capture not complete or amount mismatch for order", order._id.toString());
+      return res.redirect("/failed");
+    }
+
+    order.paymentStatus = "success";
+    await order.save();
+    if (order.cart.paymentOption === "withWallet" && order.cart.walletAmount > 0) {
+      const wallet = await Wallet.findOne({ owner: userId });
+      if (wallet) {
+        wallet.balance = Math.max(0, Math.round((wallet.balance - order.cart.walletAmount) * 100) / 100);
+        wallet.transactions.push({ order: order._id, walletUpdate: "walletNotCredited" });
+        await wallet.save();
+      }
+    }
+    await Cart.findOneAndUpdate(
+      { user: userId },
+      { $set: { products: [], totalAmount: 0, coupon: { code: "", discount: 0 } } }
+    );
+    res.redirect("/success");
+  } catch (error) {
+    console.error("PayPal capture failed:", error.message);
+    res.redirect("/failed");
+  }
 };
+
+module.exports = { payWithPayPal, paypalReturn, paypalConfigured, toUsd };

@@ -52,8 +52,8 @@ app.use(express.json());
 app.set("view engine", "ejs");
 // Shown on every page: this is a portfolio demo, not a real shop.
 app.locals.demoMode = process.env.DEMO_MODE !== "false";
-// PayPal stays hidden: its retired SDK flow never executed a payment. Razorpay runs in test mode.
-app.locals.paypalEnabled = false;
+// PayPal (Orders v2, sandbox unless PAYPAL_MODE=live) shows only when its keys are set.
+app.locals.paypalEnabled = Boolean(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET);
 app.use(express.urlencoded({ extended: false }));
 
 // Session middleware should be defined before the router middleware

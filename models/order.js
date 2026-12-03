@@ -141,6 +141,16 @@ const orderSchema = new mongoose.Schema({
     type: String,
     default: null,
   },
+  // PayPal's order id and the USD amount it was created for; paypalReturn marks the order
+  // paid only when PayPal reports that exact amount captured.
+  paypalOrderId: {
+    type: String,
+    default: null,
+  },
+  paypalAmountUsd: {
+    type: String,
+    default: null,
+  },
 
   backStockStatus: {
     type: String,
