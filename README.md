@@ -16,6 +16,7 @@ A demo shop again: no real orders, no real money, Razorpay **test mode** only. B
 - checkout saved totals and the new wallet balance sent by the browser: amounts are worked out on the server;
 - a visit to `/success?paymentStatus=success` marked an order paid: Razorpay payments are now verified by signature;
 - PayPal used a retired SDK, never executed the payment and charged rupee totals as dollars: rebuilt on PayPal's Orders v2 API (sandbox), captured and amount-checked on the server;
+- logins were kept in server memory (lost on every restart, and a leak in production): sessions are now stored in MongoDB;
 - uploads had no type or size limit; outdated libraries had known vulnerabilities (`npm audit --omit=dev`: 0).
 
 `npm test` runs the regression tests (no database needed). Deploys to Render's free plan from `render.yaml`,

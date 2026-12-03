@@ -3,6 +3,7 @@ require("dotenv").config();
 const express = require("express");
 const nocache = require("nocache");
 const session = require("express-session");
+const { MongoStore } = require("connect-mongo");
 const path = require("path");
 const app = express();
 const mongoose = require("mongoose");
@@ -62,6 +63,18 @@ app.use(
     // A fixed SESSION_SECRET keeps people signed in across restarts; without one, a random
     // secret per start (everyone is signed out when the server restarts).
     secret: process.env.SESSION_SECRET || uuidv4(),
+    // Sessions live in MongoDB ("sessions" collection), not in memory, so logins survive a
+    // restart or Render's free-plan sleep. Reuses mongoose's client once connected. Tests run
+    // without a database and keep express-session's in-memory store.
+    store:
+      process.env.NODE_ENV === "test"
+        ? undefined
+        : MongoStore.create({
+            clientPromise: new Promise((resolve) =>
+              mongoose.connection.once("open", () => resolve(mongoose.connection.getClient()))
+            ),
+            ttl: 2 * 60 * 60,
+          }),
     resave: false,
     saveUninitialized: false,
     cookie: {
