@@ -21,6 +21,17 @@ A demo shop again: no real orders, no real money, Razorpay **test mode** only. B
 with a free MongoDB Atlas database; settings are listed in `.env.example`. The 2023 product data could not be
 recovered, so the catalogue is rebuilt from the original product photos (`scripts/seed.js`).
 
+### Photo credits
+
+Ten product photos are free photos from [Unsplash](https://unsplash.com) under the
+[Unsplash License](https://unsplash.com/license) (free to use; credit not required, given with thanks):
+[Cosmin Ursea](https://unsplash.com/@cosminursea), [Lee Campbell](https://unsplash.com/@leecampbell),
+[Kiran CK](https://unsplash.com/@kiranck123), [C D-X](https://unsplash.com/@cdx2),
+[Yarenci Hdz](https://unsplash.com/@pekeshorked), [Roger Cai](https://unsplash.com/@hi_roger),
+[TheRegisti](https://unsplash.com/@theregisti), [Lynda Sanchez](https://unsplash.com/@naive_eye),
+[Jonas Jacobsson](https://unsplash.com/@jonasjacobsson) and [Nicolas J Leclercq](https://unsplash.com/@nicolasjleclercq).
+Product names are generic and the descriptions are original; the shop is a demo.
+
 ## The 2023 project
 An Ecommerce website using MongoDB, Express, Nodejs
 

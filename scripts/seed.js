@@ -35,6 +35,20 @@ const PRODUCTS = [
   ["In Ear Wired Earphones", "Earphones", 899, "Lightweight wired in-ear earphones with an inline microphone for calls.", ["1685727527778-thumbnail.jpg", "1685717947149-thumbnail.jpg", "1685717076278-thumbnail.jpg"]],
   ["Wireless Earbuds With Case", "Earbuds", 19999, "True wireless noise-cancelling earbuds in a fabric-wrapped charging case.", ["1685717848528-thumbnail.jpg"]],
   ["Earbud Carrying Case", "Accessories", 1299, "Protective earbud case with a metal clip to hang it on a bag.", ["1688534618229-thumbnail.jpg", "1688551983894-thumbnail.jpg", "1688621075737-thumbnail-003aqceb2cvbk-_4_.jpg"]],
+
+  // Added 2026 with free photos from Unsplash (Unsplash License: free to use, credit not
+  // required — given anyway, on the product page and in the README). Generic names on purpose:
+  // the photos are not of a particular brand's model. Descriptions are original.
+  ["Wireless Over Ear Headphones", "Headphones", 9999, "Closed-back wireless headphones with soft cushioned ear cups and a fold-flat design for travel. Photo: Cosmin Ursea on Unsplash.", ["unsplash-0QAe85hi_Mw.jpg"]],
+  ["Leather Wired Headphones", "Headphones", 6499, "On-ear headphones with brushed metal cups and a tan leather headband, wired for zero lag. Photo: Lee Campbell on Unsplash.", ["unsplash-GI6L2pkiZgQ.jpg"]],
+  ["Studio Wired Headphones", "Headphones", 3499, "Lightweight wired headphones with swivel ear cups and a single-sided cable. Photo: Kiran CK on Unsplash.", ["unsplash-LSNJ-pltdu8.jpg"]],
+  ["Bass Boost Wireless Headphones", "Headphones", 4999, "Wireless headphones tuned for deep bass, with on-ear controls and a built-in microphone. Photo: C D-X on Unsplash.", ["unsplash-PDX_a_82obo.jpg"]],
+  ["Red On Ear Wired Headphones", "Headphones", 1299, "Light, colourful on-ear headphones for school, travel and everyday music. Photo: Yarenci Hdz on Unsplash.", ["unsplash-Tt_TIhVpYoM.jpg"]],
+  ["Sport Wireless Earbuds", "Earbuds", 3999, "Secure-fit wireless earbuds that shrug off sweat, with a pocket charging case. Photo: Roger Cai on Unsplash.", ["unsplash-HuTUDQqr88c.jpg"]],
+  ["Wireless Earbuds Midnight Blue", "Earbuds", 2499, "Compact wireless earbuds with touch controls and a slim charging case. Photo: TheRegisti on Unsplash.", ["unsplash-qt9_OfTaaeY.jpg"]],
+  ["Mini Portable Speaker Grey", "Speakers", 2999, "Pocket-size speaker with a wrist strap, for walks, picnics and the shower. Photo: Lynda Sanchez on Unsplash.", ["unsplash-WB52caEpmI.jpg"]],
+  ["Home Bluetooth Speaker", "Speakers", 8999, "Room-filling speaker with a fabric grille, made for the shelf or the desk. Photo: Jonas Jacobsson on Unsplash.", ["unsplash-VSYq9nS-fY0.jpg"]],
+  ["Compact Speaker White", "Speakers", 1999, "Small square speaker with a leather loop, ideal for the bedside. Photo: Nicolas J Leclercq on Unsplash.", ["unsplash-gbG65gRAGx4.jpg"]],
 ];
 
 // The landing page shows one active carousel and slides through its images; its heading and
