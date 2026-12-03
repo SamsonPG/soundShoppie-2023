@@ -118,8 +118,9 @@ function start() {
   cron.schedule("*/30 * * * *", () => {
     clearCartAndMoveToWishlist();
   });
-  app.listen(PORT, () => {
-    console.log(`Server started at : http://localhost:${PORT}`);
+  // 0.0.0.0, not the default "::": Render's port scan only saw an IPv4 listener.
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Server listening on 0.0.0.0:${PORT}`);
   });
 }
 
