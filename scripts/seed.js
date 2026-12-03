@@ -27,24 +27,24 @@ const CATEGORIES = [
   { name: "Accessories", description: "Music players, cases and more", offerpercentage: 0 },
 ];
 
+// Only products whose original photos exist at full size (600x800 or 535x400): the other 2023
+// uploads survive only as 100x100 thumbnails, which look blurry on a product page.
 const PRODUCTS = [
-  ["Noise Cancelling Over Ear Headphones", "Headphones", 24999, "Wireless over-ear headphones with active noise cancelling and up to 24 hours of battery.", ["1685399239999-thumbnail.jpg", "1685399240016-thumbnail.jpg", "1685716829889-thumbnail.jpg"]],
-  ["Studio Monitor Headphones", "Headphones", 8999, "Closed-back wired headphones for recording and mixing, with a coiled cable.", ["1685399599439-thumbnail.jpg", "1685399599459-thumbnail.jpg"]],
-  ["Lightweight On Ear Headphones", "Headphones", 1499, "Foldable on-ear headphones for everyday listening.", ["1685399732593-thumbnail.jpg", "1685399732610-thumbnail.jpg"]],
-  ["Wireless Earbuds Black", "Earbuds", 19999, "True wireless noise-cancelling earbuds with a pocketable charging case.", ["1685399393322-thumbnail.jpg", "1685399031954-thumbnail.jpg"]],
-  ["Wireless Earbuds White", "Earbuds", 19999, "True wireless noise-cancelling earbuds in white.", ["1685399393338-thumbnail.jpg", "1685399031940-thumbnail.jpg"]],
-  ["Compact Wireless Earbuds", "Earbuds", 7999, "Small, light earbuds with a compact charging case.", ["1685399853703-thumbnail.jpg", "1685399854043-thumbnail.jpg"]],
-  ["In Ear Wired Earphones", "Earphones", 899, "Wired in-ear earphones with an inline microphone.", ["1685400009648-thumbnail.jpg", "1685400009664-thumbnail.jpg", "1685717947149-thumbnail.jpg"]],
-  ["Wireless Neckband Earphones", "Earphones", 1999, "Bluetooth neckband earphones with magnetic earbuds.", ["1685400198567-thumbnail.jpg"]],
-  ["Portable Bluetooth Speaker", "Speakers", 12999, "Waterproof portable speaker with a carry strap.", ["1685400632346-thumbnail.jpg", "1685699874813-thumbnail.jpeg", "1685715310131-thumbnail.jpeg"]],
-  ["Digital Music Player", "Accessories", 7499, "Compact music player with a colour screen and FM radio.", ["1685400859980-thumbnail.jpg", "1685401418829-thumbnail.jpg", "1685401418847-thumbnail.jpg"]],
-  ["Earbud Carrying Case", "Accessories", 1299, "Fabric-wrapped protective case with a clip.", ["1685399031924-thumbnail.jpg", "1685399031966-thumbnail.jpg", "1688534618229-thumbnail.jpg"]],
+  ["Noise Cancelling Over Ear Headphones", "Headphones", 24999, "Wireless over-ear headphones with active noise cancelling, a soft headband and up to 24 hours of listening on a charge.", ["1688621031313-thumbnail-003aqc45mbl_1_.jpg", "1685716829889-thumbnail.jpg", "1685720939512-thumbnail.jpg", "1685721103906-thumbnail.jpg"]],
+  ["Portable Bluetooth Speaker", "Speakers", 12999, "Water-resistant portable speaker with a carry strap, built for the beach, the park and the shower.", ["1685699874813-thumbnail.jpeg", "1685720142592-thumbnail.jpg", "1685721447815-thumbnail.jpeg"]],
+  ["In Ear Wired Earphones", "Earphones", 899, "Lightweight wired in-ear earphones with an inline microphone for calls.", ["1685727527778-thumbnail.jpg", "1685717947149-thumbnail.jpg", "1685717076278-thumbnail.jpg"]],
+  ["Wireless Earbuds With Case", "Earbuds", 19999, "True wireless noise-cancelling earbuds in a fabric-wrapped charging case.", ["1685717848528-thumbnail.jpg"]],
+  ["Earbud Carrying Case", "Accessories", 1299, "Protective earbud case with a metal clip to hang it on a bag.", ["1688534618229-thumbnail.jpg", "1688551983894-thumbnail.jpg", "1688621075737-thumbnail-003aqceb2cvbk-_4_.jpg"]],
 ];
 
+// The landing page shows one active carousel and slides through its images; its heading and
+// subHeading scroll across the page. Banners were made in 2026 from the product photos.
 const BANNERS = [
-  ["Sound that goes everywhere", "Portable speakers built for the outdoors", "1688977704415-thumbnail.jpg"],
-  ["Quiet when you need it", "Noise cancelling headphones", "1688977858627-thumbnail.jpg"],
-  ["Hear every detail", "Headphones for work and play", "1689003135618-thumbnail.jpg"],
+  [
+    "Sound that goes everywhere",
+    "Headphones, earbuds and speakers for every day",
+    ["banner-headphones.jpg", "banner-speaker.jpg", "banner-earbuds.jpg"],
+  ],
 ];
 
 async function seedDemo() {
@@ -65,10 +65,10 @@ async function seedDemo() {
       { upsert: true }
     );
   }
-  for (const [heading, subHeading, image] of BANNERS) {
+  for (const [heading, subHeading, images] of BANNERS) {
     await Carousel.updateOne(
       { heading },
-      { $setOnInsert: { heading, subHeading, images: [image], carouselstatus: "active" } },
+      { $setOnInsert: { heading, subHeading, images, carouselstatus: "active" } },
       { upsert: true }
     );
   }
