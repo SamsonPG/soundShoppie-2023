@@ -314,7 +314,7 @@ const incrementCartItem = async (req, res) => {
     const itemId = req.params.itemId;
 
     // Find the cart item in the database and increment the quantity
-    const cart = await Cart.findOne({ "products._id": itemId });
+    const cart = await Cart.findOne({ user: req.session.user._id, "products._id": itemId });
     if (!cart) {
       return res.redirect("/cart");
     }
@@ -354,7 +354,7 @@ const decrementCartItem = async (req, res) => {
     const itemId = req.params.itemId;
 
     // Find the cart item in the database and decrement the quantity
-    const cart = await Cart.findOne({ "products._id": itemId });
+    const cart = await Cart.findOne({ user: req.session.user._id, "products._id": itemId });
     if (!cart) {
       return res.redirect("/cart");
     }
@@ -396,7 +396,7 @@ const deleteCartItem = async (req, res) => {
     const itemId = req.params.itemId;
 
     // Find and remove the cart item from the database
-    const cart = await Cart.findOne({ "products._id": itemId });
+    const cart = await Cart.findOne({ user: req.session.user._id, "products._id": itemId });
     if (!cart) {
       return res.redirect("/cart");
     }

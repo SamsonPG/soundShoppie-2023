@@ -399,6 +399,7 @@
             </div>
           </form>
 
+          <% if (typeof paypalEnabled !== "undefined" && paypalEnabled) { %>
           <!-- Payment Method - PayPal -->
           <form
             class="card-body form"
@@ -486,6 +487,7 @@
             </div>
           </form>
 
+          <% } %>
           <!-- Payment Method - Razorpay -->
           <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 
@@ -628,8 +630,7 @@
  
   <script>
     function submitRazorpayForm() {
-      const amountInPaise = "<%= totalAmount %>" * 100;
-  
+
       // Get the selected radio button value
       const selectedAddressIndex = document.querySelector(
         'input[name="address"]:checked'
@@ -655,26 +656,36 @@
       })
         .then((response) => response.json())
         .then((data) => {
+          if (!data.orderId) {
+            alert(data.error || "Online payment is not available right now.");
+            return;
+          }
+          // Key, amount and order all come from the server; the amount is what it worked out.
           const options = {
-            key: "rzp_test_v88GXrWhIaosUt",
-            amount: amountInPaise,
+            key: data.keyId,
+            amount: data.amount,
             currency: data.currency,
             name: "soundShoppie",
-            description: "Payment for your order",
+            description: "Payment for your order (test mode demo)",
             order_id: data.orderId,
             handler: function (response) {
-              // Handle the response after successful payment
-              
-              // Redirect to the appropriate route based on payment status
-        
-              if (response.razorpay_payment_id) {
-                const paymentStatus = "success";
-  
-                // Redirect to the success page with the payment status as a query parameter
-                window.location.href = `/success?paymentStatus=${paymentStatus}`;
-              } else {
-                window.location.href = "/failed";
-              }
+              // The server checks Razorpay's signature before the order counts as paid.
+              fetch("/user/order/razorpay/verify", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_signature: response.razorpay_signature,
+                }),
+              })
+                .then((r) => r.json())
+                .then((v) => {
+                  window.location.href = v.ok ? "/success" : "/failed";
+                })
+                .catch(() => {
+                  window.location.href = "/failed";
+                });
             },
             prefill: {
               name: "<%= user.name %>",

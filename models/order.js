@@ -135,6 +135,12 @@ const orderSchema = new mongoose.Schema({
     default: "failed",
     required: true,
   },
+  // Razorpay's order id for this order; the payment is marked "success" only after the
+  // server verifies Razorpay's signature for it (routes/user.js /user/order/razorpay/verify).
+  razorpayOrderId: {
+    type: String,
+    default: null,
+  },
 
   backStockStatus: {
     type: String,

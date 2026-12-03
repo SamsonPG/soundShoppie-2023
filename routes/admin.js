@@ -2,6 +2,7 @@ const express = require("express");
 const adminRouter = express.Router();
 const User = require("../models/users");
 const Admin = require("../models/admin");
+const bcrypt = require("bcryptjs");
 const Category = require("../models/category");
 const Product = require("../models/product");
 const userController = require("../controller/userController");
@@ -32,7 +33,7 @@ const storage = multer.diskStorage({
   },
 });
 
-const upload = multer({ storage: storage });
+const upload = multer({ storage: storage, ...require("../middlewares/uploadLimits") });
 
 // Delete user route
 adminRouter.get("/delete/:id", adminLoginVerify, userController.deleteUser);
@@ -63,7 +64,7 @@ adminRouter.get(
 );
 
 // Update category route
-adminRouter.post("/category/update/:id", categoryController.updateCategory);
+adminRouter.post("/category/update/:id", adminLoginVerify, categoryController.updateCategory);
 
 // Delete category route
 adminRouter.get(
@@ -156,7 +157,7 @@ adminRouter.get("/admin", async (req, res) => {
 });
 
 // Create a new route for fetching graph data
-adminRouter.get("/graphdata", async (req, res) => {
+adminRouter.get("/graphdata", adminLoginVerify, async (req, res) => {
   try {
     // Generate the graph data
     res.json(graphData); // Send the graph data as JSON response
@@ -167,13 +168,17 @@ adminRouter.get("/graphdata", async (req, res) => {
 
 adminRouter.post("/adminlogin", async (req, res) => {
   try {
-    const admin = await Admin.findOne({ email: req.body.email });
-
-    if (!admin || admin.password !== req.body.password) {
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const password = typeof req.body.password === "string" ? req.body.password : "";
+    const admin = email ? await Admin.findOne({ email }) : null;
+    // Passwords are bcrypt hashes now (scripts/seed.js); they used to be compared as plain text.
+    const ok = admin && password && (await bcrypt.compare(password, admin.password));
+    if (!ok) {
       return res.render("admin/admin_login", { msg: "Invalid Entry" });
     }
 
-    req.session.admin = admin; // set the admin object to the session
+    // Keep only the id and email in the session, never the password hash.
+    req.session.admin = { _id: admin._id, email: admin.email };
     res.redirect("/admin"); // redirect to the admin panel
   } catch (error) {
     res.render("admin/admin_login", { msg: "Wrong Details" });
@@ -275,7 +280,7 @@ adminRouter.get(
   couponController.editCoupon
 );
 // Update coupon route
-adminRouter.post("/coupon/update/:id", couponController.updateCoupon);
+adminRouter.post("/coupon/update/:id", adminLoginVerify, couponController.updateCoupon);
 
 // Delete coupon route
 adminRouter.get(

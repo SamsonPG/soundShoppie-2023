@@ -1,11 +1,10 @@
 const express = require("express");
-const { default: V2 } = require("twilio/lib/rest/chat/V2");
 const User = require("../models/users");
 const path = require("path");
 const fs = require("fs");
 const Product = require("../models/product");
 const Cart = require("../models/cart");
-const bcrypt = require("bcrypt");
+const bcrypt = require("bcryptjs");
 const Category = require("../models/category");
 const Order = require("../models/order");
 const categoryController = require("../controller/categoryController");
@@ -25,9 +24,12 @@ const {
 require("dotenv").config();
 const { TWILIO_SERVICE_SID, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN } =
   process.env;
-const client = require("twilio")(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, {
-  lazyLoading: true,
-});
+// Twilio is optional: without credentials the twilio() call throws, which used to crash the
+// app on start. Text-message login is then unavailable and the email/password login is used.
+const smsConfigured = Boolean(TWILIO_ACCOUNT_SID && TWILIO_AUTH_TOKEN && TWILIO_SERVICE_SID);
+const client = smsConfigured
+  ? require("twilio")(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, { lazyLoading: true })
+  : null;
 
 const sendOTP = async (req, res, next) => {
   const { mobile } = req.body;
@@ -356,7 +358,12 @@ const verifyChangePassword = async (req, res, next) => {
   }
 };
 
-module.exports = {
+const smsUnavailable = (req, res) =>
+  res.render("user/login", {
+    title: "Login",
+    msg: "Text-message login isn't available on this demo. Please sign in with email and password.",
+  });
+const handlers = {
   sendOTP,
   verifyOTP,
   sendOTPSignup,
@@ -365,3 +372,7 @@ module.exports = {
   verifyOTPForgotPassword,
   verifyChangePassword,
 };
+module.exports = Object.fromEntries(
+  Object.entries(handlers).map(([name, fn]) => [name, smsConfigured ? fn : smsUnavailable])
+);
+module.exports.smsConfigured = smsConfigured;

@@ -18,7 +18,7 @@ const storage = multer.diskStorage({
 });
 
 // Create multer instance
-const upload = multer({ storage: storage });
+const upload = multer({ storage: storage, ...require("../middlewares/uploadLimits") });
 // Configure sharp options for image resizing and quality
 const sharpOptions = {
   fit: sharp.fit.inside,

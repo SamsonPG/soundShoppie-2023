@@ -3,6 +3,25 @@
 ![sound shoppie on web](https://github.com/SamsonPG/soundShoppie-2023/assets/121846435/7f0e808a-a57a-4c60-92c0-1ee986785e74)
 
 # soundShoppie
+
+## 2026 revival (live demo)
+
+A demo shop again: no real orders, no real money, Razorpay **test mode** only. Brought back in
+2026 with Claude Code, which also made these fixes to the 2023 code before it went public again:
+
+- the whole project folder (source and the `.env` secrets file) was downloadable: now only `sw.js` and `manifest.json` are served from the root;
+- `/userimage/..%2F..%2F.env` read files outside the uploads folder: fixed;
+- three admin actions had no login check, and admin passwords were stored as plain text: guarded, and bcrypt-hashed;
+- profile, address, password and order pages trusted the user id in the URL or form, so one shopper could change another's account: every such route now checks ownership;
+- checkout saved totals and the new wallet balance sent by the browser: amounts are worked out on the server;
+- a visit to `/success?paymentStatus=success` marked an order paid: Razorpay payments are now verified by signature;
+- uploads had no type or size limit; outdated libraries had known vulnerabilities (`npm audit --omit=dev`: 0).
+
+`npm test` runs the regression tests (no database needed). Deploys to Render's free plan from `render.yaml`,
+with a free MongoDB Atlas database; settings are listed in `.env.example`. The 2023 product data could not be
+recovered, so the catalogue is rebuilt from the original product photos (`scripts/seed.js`).
+
+## The 2023 project
 An Ecommerce website using MongoDB, Express, Nodejs
 
 > **How this was built:** my first project, made during Brototype's MERN training in 2023. Most of the code was generated from my prompts to ChatGPT and assembled by me; I'm now learning to write code by hand. Where this README says "I implemented", read "I built it with ChatGPT".

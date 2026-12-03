@@ -10,6 +10,7 @@ const ObjectId = mongoose.Types.ObjectId;
 const { calculateTotal } = require("../public/script/helper");
 const cartController = require("../controller/cartController");
 const Order = require("../models/order");
+const { checkoutTotals } = require("./checkoutTotals");
 const Wallet = require("../models/wallet");
 
 const {
@@ -98,12 +99,10 @@ const renderCheckOutPage = async (req, res) => {
 
 const renderPlaceOrderPage = async (req, res, next) => {
   try {
-    const userId = req.body.userId;
+    // Signed-in user only (routes/user.js ownAccount overwrites any userId in the form).
+    const userId = req.session.user._id;
     const selectedAddressIndex = req.body.selectedAddressIndex;
     const selectedPaymentMethod = req.body.paymentMethod;
-    const deductedTotalAmount = req.body.deductedTotalAmount;
-    const walletAmount = req.body.walletAmount;
-    const newWalletBalance = req.body.newWalletBalance;
     const paymentOption = req.body.paymentOption;
 
     // Find the user's cart
@@ -138,18 +137,9 @@ const renderPlaceOrderPage = async (req, res, next) => {
       cartProducts.push(cartProduct);
     }
 
-    // Calculate the total amount by iterating over the cartProducts array
-    let totalAmount = 0;
-    for (const cartProduct of cartProducts) {
-      totalAmount +=
-        cartProduct.finalprice > 0
-          ? cartProduct.finalprice * cartProduct.quantity
-          : cartProduct.product.price * cartProduct.quantity;
-    }
-
-    const couponDiscount = cart.coupon ? cart.coupon.discount : 0.0;
-    let deductedTotalAmountCoupon = totalAmount;
-    deductedTotalAmountCoupon -= couponDiscount;
+    // Totals, coupon and wallet split from the database, never from the form.
+    const { totalAmount, walletAmount, deductedTotalAmount, newWalletBalance, wallet } =
+      await checkoutTotals(userId, cart, paymentOption);
     // Create a new order document
     const order = new Order({
       user: userId,
@@ -158,13 +148,9 @@ const renderPlaceOrderPage = async (req, res, next) => {
         products: cartProducts,
         totalAmount: totalAmount,
         coupon: cart.coupon,
-        walletAmount: paymentOption === "withoutWallet" ? 0 : walletAmount,
-        deductedTotalAmount:
-          paymentOption === "withoutWallet"
-            ? deductedTotalAmountCoupon
-            : deductedTotalAmount,
-        newWalletBalance:
-          paymentOption === "withoutWallet" ? 0 : newWalletBalance,
+        walletAmount,
+        deductedTotalAmount,
+        newWalletBalance,
         paymentOption: paymentOption,
       },
       mobile: user.mobile,
@@ -179,8 +165,7 @@ const renderPlaceOrderPage = async (req, res, next) => {
     const savedOrder = await order.save();
 
     // Check if the user has a wallet
-    if (paymentOption === "withWallet") {
-      let wallet = await Wallet.findOne({ owner: userId });
+    if (paymentOption === "withWallet" && wallet) {
 
       // Create a new transaction object
       const transaction = {

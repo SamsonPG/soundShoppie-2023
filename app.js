@@ -1,12 +1,16 @@
+// Load .env before anything else: controllers read process.env when they are required.
+require("dotenv").config();
 const express = require("express");
 const nocache = require("nocache");
 const session = require("express-session");
-const router = express.Router();
 const path = require("path");
 const app = express();
 const mongoose = require("mongoose");
-const dotenv = require("dotenv");
 const { v4: uuidv4 } = require("uuid");
+// Strip $-operators from query filters, so a login body like {"email": {"$ne": null}}
+// cannot match an arbitrary account.
+mongoose.set("sanitizeFilter", true);
+mongoose.set("strictQuery", true);
 const adminRouter = require("./routes/admin");
 const userRouter = require("./routes/user");
 const landingRouter = require("./routes/landing");
@@ -18,9 +22,16 @@ const User = require("./models/users");
 const {
   clearCartAndMoveToWishlist,
 } = require("./controller/clearCartController");
-// const twilioRouter = require('./routes/twilio-sms')
-// Serve static files (including app.js, sw.js, and manifest.json) from the root directory
-app.use(express.static(__dirname));
+// Only the two root files the browser needs. This used to be express.static(__dirname),
+// which served the whole project — source code and the .env secrets file included.
+app.get("/sw.js", (req, res) => res.sendFile(path.join(__dirname, "sw.js")));
+app.get("/manifest.json", (req, res) => res.sendFile(path.join(__dirname, "manifest.json")));
+// Health check for the host (Render pings this).
+app.get("/healthz", (req, res) =>
+  res.status(mongoose.connection.readyState === 1 ? 200 : 503).json({ ok: mongoose.connection.readyState === 1 })
+);
+// Behind Render's proxy, so secure cookies and req.ip work.
+app.set("trust proxy", 1);
 
 const jsonParser = bodyParser.json();
 app.use(jsonParser);
@@ -36,19 +47,29 @@ app.locals.getCategoryName = async (categoryId) => {
   }
 };
 
-dotenv.config(); // Load environment variables from .env file
 app.use(nocache());
 app.use(express.json());
 app.set("view engine", "ejs");
+// Shown on every page: this is a portfolio demo, not a real shop.
+app.locals.demoMode = process.env.DEMO_MODE !== "false";
+// PayPal stays hidden: its retired SDK flow never executed a payment. Razorpay runs in test mode.
+app.locals.paypalEnabled = false;
 app.use(express.urlencoded({ extended: false }));
 
 // Session middleware should be defined before the router middleware
 app.use(
   session({
-    secret: uuidv4(),
+    // A fixed SESSION_SECRET keeps people signed in across restarts; without one, a random
+    // secret per start (everyone is signed out when the server restarts).
+    secret: process.env.SESSION_SECRET || uuidv4(),
     resave: false,
-    saveUninitialized: true,
-    cookie: { maxAge: 600000 },
+    saveUninitialized: false,
+    cookie: {
+      maxAge: 2 * 60 * 60 * 1000,
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    },
   })
 );
 
@@ -62,16 +83,6 @@ app.use("/", adminRouter);
 app.use("/", landingRouter);
 app.use("/admin", adminRouter);
 
-// Database connection
-mongoose.connect(process.env.DB_URI, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-});
-
-const db = mongoose.connection;
-db.on("error", (error) => {});
-db.once("open", () => {});
-
 app.use((req, res, next) => {
   res.locals.message = req.session.message;
   delete req.session.message;
@@ -79,47 +90,39 @@ app.use((req, res, next) => {
 });
 
 app.use((err, req, res, next) => {
-  res.render("error", { error: err, request: req, title: "Error Page" });
+  console.error(err);
+  res.status(err.status || 500).render("error", { error: "", request: req, title: "Error Page" });
 });
 
 app.use("*", (req, res) => {
-  res.render("error", { error: "", request: req, title: "Error Page" });
+  res.status(404).render("error", { error: "", request: req, title: "Error Page" });
 });
 
-cron.schedule("*/30 * * * *", () => {
-  clearCartAndMoveToWishlist();
-});
+/** Connects to MongoDB, seeds an empty database, starts the cart job and the HTTP server. */
+function start() {
+  mongoose
+    .connect(process.env.DB_URI)
+    .catch((error) => console.error("MongoDB connection failed:", error.message));
+  const db = mongoose.connection;
+  db.on("error", (error) => console.error("MongoDB error:", error.message));
+  db.once("open", async () => {
+    console.log("MongoDB connected");
+    // Demo catalogue on an empty database, and the admin login from ADMIN_EMAIL/ADMIN_PASSWORD.
+    try {
+      const { seedDemo, ensureAdmin } = require("./scripts/seed");
+      console.log("Seed:", await seedDemo(), await ensureAdmin());
+    } catch (error) {
+      console.error("Seed failed:", error.message);
+    }
+  });
+  cron.schedule("*/30 * * * *", () => {
+    clearCartAndMoveToWishlist();
+  });
+  app.listen(PORT, () => {
+    console.log(`Server started at : http://localhost:${PORT}`);
+  });
+}
 
-app.use(async (req, res, next) => {
-  if (req.session.cookie.expires < Date.now()) {
-    // Session cookie has expired
-    req.session.destroy((err) => {
-      if (err) {
-        return next(err);
-      }
-
-      const userId = req.session.user._id;
-      User.findOneAndUpdate(
-        { _id: userId },
-        { isLoggedIn: false },
-        (err, userId) => {
-          if (err) {
-            return next(err);
-          }
-
-          if (!userId) {
-            return res.redirect("/login.");
-          }
-
-          res.redirect("/login.");
-        }
-      );
-    });
-  } else {
-    next();
-  }
-});
-
-app.listen(PORT, () => {
-  console.log(`Server started at : http://localhost:${PORT}`);
-});
+// Tests import the app without a database, the cart job or a listening server.
+if (require.main === module) start();
+module.exports = app;

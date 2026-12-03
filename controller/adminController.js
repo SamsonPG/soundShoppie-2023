@@ -20,7 +20,7 @@ const storage = multer.diskStorage({
   },
 });
 
-const upload = multer({ storage: storage });
+const upload = multer({ storage: storage, ...require("../middlewares/uploadLimits") });
 
 const renderUsersPage = async (req, res) => {
   try {

@@ -15,18 +15,27 @@ const {
   refreshUserSession,
   userLoginVerify,
 } = require("../middlewares/middlewares");
-const paypal = require("paypal-rest-sdk");
-const dotenv = require("dotenv");
-
-// Set up PayPal configuration
-paypal.configure({
-  mode: "sandbox", // Replace with "live" for production
-  client_id: process.env.PAYPAL_CLIENT_ID,
-  client_secret: process.env.PAYPAL_CLIENT_SECRET,
-});
+/*
+  PayPal is switched off in the 2026 demo (routes/user.js redirects to /failed and the
+  checkout page hides it): paypal-rest-sdk is retired, pulls in the vulnerable `request`
+  library, and this flow never executed the payment it created. The dependency was
+  removed; this file stays as a record of the 2023 code.
+*/
+let paypal = null;
+try {
+  paypal = require("paypal-rest-sdk");
+  paypal.configure({
+    mode: "sandbox",
+    client_id: process.env.PAYPAL_CLIENT_ID,
+    client_secret: process.env.PAYPAL_CLIENT_SECRET,
+  });
+} catch (error) {
+  paypal = null;
+}
 
 const payWithPayPal = async (req, res, next) => {
   try {
+    if (!paypal) return res.redirect("/failed");
     const userId = req.body.userId;
     const selectedAddressIndex = req.body.selectedAddressIndex;
     const selectedPaymentMethod = req.body.paymentMethod;

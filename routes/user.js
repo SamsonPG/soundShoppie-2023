@@ -19,7 +19,7 @@ const {
   verifyOTPForgotPassword,
   verifyChangePassword,
 } = require("../controller/twilio-sms");
-const bcrypt = require("bcrypt");
+const bcrypt = require("bcryptjs");
 const Cart = require("../models/cart");
 const Order = require("../models/order");
 const cartController = require("../controller/cartController");
@@ -28,6 +28,8 @@ const orderController = require("../controller/orderController");
 const wishlistController = require("../controller/wishlistController");
 const razorpayController = require("../controller/razorpayController");
 const userProfileController = require("../controller/userProfileController");
+
+const { ownAccount, ownOrder } = require("../middlewares/ownership");
 const Carousel = require("../models/carousel");
 const {
   refreshUserSession,
@@ -88,13 +90,14 @@ const storage = multer.diskStorage({
 });
 
 // Create multer instance
-const upload = multer({ storage: storage });
+const upload = multer({ storage: storage, ...require("../middlewares/uploadLimits") });
 
 // Serve the user's image
 userRouter.get("/userimage/:image", (req, res) => {
-  const image = req.params.image;
-  const imagePath = path.join(__dirname, "..", "uploads", "user", image);
-  res.sendFile(imagePath);
+  // basename only: "/userimage/..%2F..%2F.env" used to resolve outside uploads/user.
+  const image = path.basename(String(req.params.image || ""));
+  if (!image || image.startsWith(".")) return res.status(404).end();
+  res.sendFile(path.join(__dirname, "..", "uploads", "user", image));
 });
 
 userRouter.get(
@@ -477,18 +480,21 @@ userRouter.get(
   "/user/address/:Id",
   refreshUserSession,
   userLoginVerify,
+  ownAccount,
   userController.addressAdd
 );
 userRouter.post(
   "/user/profile/address/:Id",
   refreshUserSession,
   userLoginVerify,
+  ownAccount,
   userProfileController.profileaddUserAddress
 );
 userRouter.post(
   "/user/address/:id",
   refreshUserSession,
   userLoginVerify,
+  ownAccount,
   userController.addUserAddress
 );
 userRouter.get(
@@ -496,6 +502,7 @@ userRouter.get(
 
   refreshUserSession,
   userLoginVerify,
+  ownAccount,
   orderController.renderCheckOutPage
 );
 userRouter.get(
@@ -510,6 +517,7 @@ userRouter.post(
 
   refreshUserSession,
   userLoginVerify,
+  ownAccount,
   orderController.renderPlaceOrderPage
 );
 // Route for initiating the PayPal payment
@@ -518,7 +526,10 @@ userRouter.post(
 
   refreshUserSession,
   userLoginVerify,
-  paypalController.payWithPayPal
+  ownAccount,
+  (req, res, next) =>
+    // PayPal is off in the demo: the retired paypal-rest-sdk flow never executed a payment.
+    req.app.locals.paypalEnabled ? paypalController.payWithPayPal(req, res, next) : res.redirect("/failed")
 );
 
 userRouter.get(
@@ -528,24 +539,9 @@ userRouter.get(
   userLoginVerify,
   async (req, res) => {
     try {
+      // Display only. This used to mark the latest order paid from ?paymentStatus= in the
+      // URL; a payment is now confirmed only by /user/order/razorpay/verify.
       const userId = req.session.user._id;
-      const paymentStatus = req.query.paymentStatus || "success";
-
-      // Find the last saved order for the user and update the payment status
-      const updatedOrder = await Order.findOneAndUpdate(
-        { user: userId },
-        { $set: { paymentStatus } },
-        { sort: { createdAt: -1 }, new: true }
-      );
-
-      if (!updatedOrder) {
-        // Handle the case where the order is not found
-        return res.render("error", { error: "Order not found" });
-      }
-
-      // Clear the cart for the user
-      await Cart.findOneAndDelete({ user: userId });
-
       const cart = await Cart.findOne({ user: userId });
       res.render("user/orderSuccess", {
         title: "User Order Success",
@@ -573,10 +569,13 @@ userRouter.get(
     try {
       const userId = req.session.user._id;
 
-      // Find the latest order for the user
-      const order = await Order.findOne({ user: userId }).sort({
-        createdAt: -1,
-      });
+      // Only an unpaid online-payment order may be dropped here. This used to delete the
+      // latest order whatever it was, on a plain GET another site could trigger.
+      const order = await Order.findOne({
+        user: userId,
+        paymentStatus: "failed",
+        paymentMethod: { $in: ["Razorpay", "PayPal"] },
+      }).sort({ createdAt: -1 });
 
       if (order) {
         // Delete the order
@@ -621,24 +620,35 @@ userRouter.post(
 
   refreshUserSession,
   userLoginVerify,
+  ownAccount,
   razorpayController.payWithRazorpay
+);
+// Confirms a Razorpay payment by its signature, then marks the order paid.
+userRouter.post(
+  "/user/order/razorpay/verify",
+  refreshUserSession,
+  userLoginVerify,
+  razorpayController.verifyRazorpayPayment
 );
 userRouter.post(
   "/update-address/:id",
   refreshUserSession,
   userLoginVerify,
+  ownAccount,
   userProfileController.updateUserAddress
 );
 userRouter.post(
   "/update-user-info/:id",
   refreshUserSession,
   userLoginVerify,
+  ownAccount,
   userProfileController.updateUserInfo
 );
 userRouter.post(
   "/update-profile-picture/:id",
   refreshUserSession,
   userLoginVerify,
+  ownAccount,
   upload.single("image"),
   userProfileController.updateProfilePicture
 );
@@ -647,18 +657,21 @@ userRouter.post(
 
   refreshUserSession,
   userLoginVerify,
+  ownAccount,
   userProfileController.changePassword
 );
 userRouter.get(
   "/user/editProfile/:id",
   refreshUserSession,
   userLoginVerify,
+  ownAccount,
   userProfileController.rendereditUserProfile
 );
 userRouter.get(
   "/user/oders/:id",
   refreshUserSession,
   userLoginVerify,
+  ownAccount,
   userProfileController.renderUserOrder
 );
 userRouter.post(
@@ -666,12 +679,14 @@ userRouter.post(
 
   refreshUserSession,
   userLoginVerify,
+  ownOrder,
   orderController.userEditOrder
 );
 userRouter.get(
   "/user/order/view/:id",
   refreshUserSession,
   userLoginVerify,
+  ownOrder,
   orderController.renderUserSingleOrderPage
 );
 userRouter.post(

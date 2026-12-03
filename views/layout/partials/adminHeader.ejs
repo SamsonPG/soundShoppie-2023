@@ -219,6 +219,12 @@
 /><script src="https://unpkg.com/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
 <body>
+    <% if (locals.demoMode) { %>
+    <!-- Portfolio demo notice (app.locals.demoMode). -->
+    <div role="note" style="background:#111;color:#fff;font:14px/1.4 system-ui,sans-serif;text-align:center;padding:8px 12px">
+      Demo shop &middot; no real orders, no real money &middot; payments run in Razorpay test mode &middot; please don't enter real personal details
+    </div>
+    <% } %>
   <!-- Side-Nav -->
 
 
