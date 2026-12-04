@@ -261,9 +261,7 @@
                     ><i class="fa-solid fa-heart" style="color: #ff0000"></i>
                     Fav</span
                   >
-                  <!-- <span class="badge rounded-pill badge-notification bg-success"
-                    >1</span
-                  > -->
+                  <span class="badge rounded-pill badge-notification bg-danger"><%= locals.wishlistCount || 0 %></span>
                 </a>
               </li>
               <li class="nav-item">
@@ -340,7 +338,7 @@
                   <% } %> <% if(locals.user) { %> <% const userName =
                   locals.user.name.length > 7 ? locals.user.name.substring(0, 7)
                   + '...' : locals.user.name; %>
-                  <span class="h6"><%= userName %></span>
+                  <span class="h6" title="<%= locals.user.name %>"><%= userName %></span>
                   <% } else { %>
                   <span class="h6">Hello Friend</span>
                   <% } %>

@@ -152,6 +152,12 @@
           </div>
 
           <% }); %>
+          <% if (!user.addresses.length) { %><p class="mt-2">No saved addresses yet.</p><% } %>
+          <% if (user.addresses.length < 3) { /* the server allows 3 */ %>
+          <a href="/user/editProfile/<%= user._id %>#addressForm" class="btn btn-primary border-0 mt-3 card-details-btn">
+            <i class="fa-solid fa-plus"></i> Add Address
+          </a>
+          <% } %>
         </div>
       </div>
     </div>
