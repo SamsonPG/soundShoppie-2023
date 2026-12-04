@@ -245,7 +245,7 @@ html2pdf()
 </script>
 <script>
   setTimeout(function() {
-    document.querySelector('#msgs').remove();
+    document.querySelector('#msgs')?.remove(); // only pages showing a message have one
   }, 2000); // remove the message after 2 seconds (2000 milliseconds)
 </script>
 
