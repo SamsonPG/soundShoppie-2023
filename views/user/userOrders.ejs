@@ -87,14 +87,15 @@
                   </div>
                   <div>Qty: <%= product.quantity %></div>
                   <div>
-                    <% if (product.product && product.product.price) { %><i class="fa-solid fa-coins"></i>
-                       ₹<%= product.product.price.toFixed(2) %>
+                    <% const paidEach = product.finalprice > 0 ? product.finalprice : product.product && product.product.price; /* what was charged, same rule as the cart */ %>
+                    <% if (paidEach) { %><i class="fa-solid fa-coins"></i>
+                       ₹<%= paidEach.toFixed(2) %>
                     <% } %>
                   </div>
                   <% }) %>
                 </div>
               </td>
-              <td><i class="fa-solid fa-money-bill"></i> Payed Amount : ₹<%= order.cart.deductedTotalAmount !== undefined ?
+              <td><i class="fa-solid fa-money-bill"></i> Paid Amount : ₹<%= order.cart.deductedTotalAmount !== undefined ?
                 order.cart.deductedTotalAmount.toFixed(2) : 'N/A' %><br/>
                 <i class="fa-solid fa-sack-dollar"></i> ₹<%= order.cart.totalAmount !== undefined ?
                 order.cart.totalAmount.toFixed(2) : 'N/A' %><br/>    <i class="fa-solid fa-wallet"></i> ₹<%= order.cart.walletAmount !== undefined ?
@@ -112,7 +113,7 @@
                 <% if (order.orderStatus === 'Processing') { %>Processing<% }
                 else if (order.orderStatus === 'Shipped') { %>Shipped<% } else
                 if (order.orderStatus === 'Delivered') { %>Delivered<% } else
-                if (order.orderStatus === 'Cancel') { %>Cancel<% } else if
+                if (order.orderStatus === 'Cancel') { %>Cancelled<% } else if
                 (order.orderStatus === 'Delayed') { %>Delayed<% } else if
                 (order.orderStatus === 'Return') { %>Return Requested<% } else
                 if(order.orderStatus === 'Return Approved') { %>Return

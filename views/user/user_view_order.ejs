@@ -107,7 +107,7 @@
                     <i class="fas fa-circle" style="color: #8f8061"></i>
                     <span class="me-1 fw-bold">Status:</span
                     ><span class="badge bg-warning text-black fw-bold">
-                      <%= order.orderStatus %></span
+                      <%= order.orderStatus === 'Cancel' ? 'Cancelled' : order.orderStatus %></span
                     >
                   </p>
                 </li>

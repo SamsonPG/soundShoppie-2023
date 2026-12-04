@@ -103,11 +103,12 @@ app.use("/public", express.static(path.join(__dirname, "public")));
 app.use("/partials", express.static(path.join(__dirname, "views/partials")));
 app.use("/uploads", express.static("uploads"));
 
-// Fav badge in the navbar (like the cart count): wishlist size for signed-in pages.
-// After the static files, so images and scripts don't each cost a query.
+// Fav badge in the navbar (like the cart count): wishlist size for signed-in pages, including
+// pages rendered as the answer to a form POST (order placed, sign-up). After the static files,
+// so images and scripts don't each cost a query.
 const Wishlist = require("./models/wishlist");
 app.use(async (req, res, next) => {
-  if (req.method === "GET" && req.session.user) {
+  if (req.session.user) {
     try {
       const list = await Wishlist.findOne({ user: req.session.user._id }, { products: 1 }).lean();
       res.locals.wishlistCount = list ? list.products.length : 0;
