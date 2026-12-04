@@ -84,12 +84,12 @@
         <li>
           <h4 class="text-white ml-5">Price Range</h4>
             
-          <div class="multi-range-slider" id="slider"></div>
-          <div id="priceRangeLabel" class="text-white">Price Range: 0 - 100</div>
+          <div class="multi-range-slider" id="slider" data-min="<%= locals.minPrice || '' %>" data-max="<%= locals.maxPrice || '' %>"></div>
+          <div id="priceRangeLabel" class="text-white price-range-label">Price: ₹0 – ₹50,000+</div>
           
           <form action="/products/sortby/priceRange" method="GET">
             <input type="hidden" name="minPrice" id="minPriceInput" value="0" />
-            <input type="hidden" name="maxPrice" id="maxPriceInput" value="30000" />
+            <input type="hidden" name="maxPrice" id="maxPriceInput" value="" />
             
             <div class="add-product-sort-range">
               <button type="submit" name="sortBy" class="card-details-btn border-0 me-2" value="low-to-high">Sort Low to High</button>
@@ -115,13 +115,15 @@
    
       <h2 class="text-center mt-3  mb-md-0">
       
+       <% const sortNames = { "low-to-high": "Price: low to high", "high-to-low": "Price: high to low", "a-to-z": "Name: A to Z", "z-to-a": "Name: Z to A" };
+          const rupees = (v) => "₹" + Math.round(Number(v) || 0).toLocaleString("en-IN"); %>
        <b>Our Products</b> <i><%= locals.category ? locals.category.name : '' || "" %></i> 
         <% if (title2 === "Alphabetical Sorting") { %>
-          <b>Sorted by <i class="fa-solid fa-spell-check"></i></b> <br/> <i> <%= locals.sortBy %> </i>
+          <b>Sorted by <i class="fa-solid fa-spell-check"></i></b> <br/> <i> <%= sortNames[locals.sortBy] || locals.sortBy %> </i>
         <% } else if (title2 === "Sort By Price Page") { %>
-        <b>Sorted by <i class="fa-solid fa-sack-dollar"></i></b> <br/> <i> <%= locals.sortBy %> </i>
+        <b>Sorted by <i class="fa-solid fa-sack-dollar"></i></b> <br/> <i> <%= sortNames[locals.sortBy] || locals.sortBy %> </i>
         <% } else if (title2 === "Sort By Price Range") { %>
-        <b>Sorted by <i class="fa-solid fa-sack-dollar"></i></b> <br/> <i> <%if(locals.sortBy==="low-to-high"){%><%= locals.sortBy %> <%= locals.minPrice %> - <%= locals.maxPrice %><%}%> <%if(locals.sortBy==="high-to-low"){%><%= locals.sortBy %> <%= locals.maxPrice %> - <%= locals.minPrice %><%}%> </i>
+        <b>Sorted by <i class="fa-solid fa-sack-dollar"></i></b> <br/> <i> <%= sortNames[locals.sortBy] || locals.sortBy %> · <%= rupees(locals.minPrice) %> – <%= Number(locals.maxPrice) ? rupees(locals.maxPrice) : "₹50,000+" %> </i>
         <% } %>
       </h2>
       
@@ -338,44 +340,7 @@
     ></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/noUiSlider/14.6.1/nouislider.min.js"></script>
    
-    <script>
-      // Auto-init multi-range slider
-      function initMultiRangeSlider() {
-        const sliderElement = document.getElementById("slider");
-        const minPriceInput = document.getElementById("minPriceInput");
-        const maxPriceInput = document.getElementById("maxPriceInput");
-    
-        // Set initial values
-        const min = 0;
-        const max = 100000;
-    
-        // Create the slider
-        const slider = noUiSlider.create(sliderElement, {
-          start: [min, max],
-          connect: true,
-          range: {
-            min: min,
-            max: max,
-          },
-        });
-    
-        // Listen for slider value changes
-        slider.on("update", function (values) {
-          minPriceInput.value = values[0];
-          maxPriceInput.value = values[1];
-          updatePriceRangeLabel(values[0], values[1]);
-        });
-      }
-    
-      // Initialize multi-range slider
-      initMultiRangeSlider();
-    
-      // Function to update the price range label
-      function updatePriceRangeLabel(minPrice, maxPrice) {
-        const priceRangeLabel = document.getElementById("priceRangeLabel");
-        priceRangeLabel.textContent = `Price Range: ${minPrice} - ${maxPrice}`;
-      }
-    </script>
+    <script src="/public/script/price-slider.js"></script>
     
     <script>
       function handleSortChange(sortValue) {

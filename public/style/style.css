@@ -2021,3 +2021,31 @@ button.switch-month:hover {
     height: 100%;
   }
 }
+
+/* Price filter: room for the ₹ marks (0 … 50k+) under the slider, readable on the yellow sidebar */
+#slider.noUi-target {
+  margin: 12px 16px 48px;
+}
+#slider .noUi-pips,
+#slider .noUi-value {
+  color: #fff;
+  font-size: 0.75rem;
+}
+#slider .noUi-marker {
+  background: rgba(255, 255, 255, 0.7);
+}
+.price-range-label {
+  font-weight: 600;
+  margin: 0 8px 10px;
+}
+
+/* Short pages (sign-in, admin login, empty cart): the footer sits at the bottom of the window,
+   not halfway up with blank space under it. */
+body.site {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+body.site > .site-footer {
+  margin-top: auto;
+}

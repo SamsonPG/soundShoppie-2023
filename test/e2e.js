@@ -295,6 +295,15 @@ const check = async (kind, name, fn) => {
     await Product.deleteOne({ title: "E2E offer" });
     return { ok: refused, detail: refused ? "refused" : "saved" };
   });
+  await check("works", "price filter and sorts use the price shoppers see (offers applied)", async () => {
+    const shown = (html) => [...html.matchAll(/class="card-price">₹([\d,]+)/g)].map((m) => Number(m[1].replace(/,/g, "")));
+    const ranged = shown((await client().get("/products/sortby/priceRange?sortBy=low-to-high&minPrice=19500&maxPrice=31000")).text);
+    const inRange = ranged.length > 0 && ranged.every((p) => p >= 19500 && p <= 31000);
+    const ascending = ranged.every((p, i) => i === 0 || ranged[i - 1] <= p);
+    const all = shown((await client().get("/viewproducts/sortbyPrice?sortBy=high-to-low")).text);
+    const descending = all.length > 5 && all.every((p, i) => i === 0 || all[i - 1] >= p);
+    return { ok: inRange && ascending && descending, detail: `range ${ranged.join(",")}; high-to-low ordered=${descending}` };
+  });
 
   // ---------- report ----------
   for (const x of results) {

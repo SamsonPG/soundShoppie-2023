@@ -1,3 +1,4 @@
+const { finalPrice } = require("../utils/price");
 const mongoose = require("mongoose");
 const express = require("express");
 const Product = require("../models/product");
@@ -632,17 +633,21 @@ const displayProductsByPrice = async (req, res) => {
   }
 };
 
-const getProductsByPriceDescending = async () => {
-  return Product.find({ view: "unblocked" })
-    .sort({ price: -1 })
-    .populate("category");
+// Sort and filter by the price the shopper sees (offers applied), not the list price: a
+// ₹19,999 item on offer at ₹18,999 used to appear under "₹19,500 and up" and sort out of order.
+const byShownPrice = async (direction, minPrice, maxPrice) => {
+  const lo = Number(minPrice) || 0;
+  const hi = Number(maxPrice) || Number.MAX_SAFE_INTEGER; // empty = no upper limit
+  const products = await Product.find({ view: "unblocked" }).populate("category");
+  return products
+    .map((product) => ({ product, price: finalPrice(product) }))
+    .filter((x) => x.price >= lo && x.price <= hi)
+    .sort((a, b) => direction * (a.price - b.price))
+    .map((x) => x.product);
 };
 
-const getProductsByPriceAscending = async () => {
-  return Product.find({ view: "unblocked" })
-    .sort({ price: 1 })
-    .populate("category");
-};
+const getProductsByPriceDescending = () => byShownPrice(-1);
+const getProductsByPriceAscending = () => byShownPrice(1);
 
 const displayProductsByPriceRange = async (req, res) => {
   try {
@@ -697,30 +702,11 @@ const displayProductsByPriceRange = async (req, res) => {
   }
 };
 
-// trusted(): sanitizeFilter turns code-written $-operators into literal matches, which broke
-// the price-range filter and the search box. The values inside are forced to numbers / escaped.
-const priceBetween = (minPrice, maxPrice) =>
-  mongoose.trusted({ $gte: Number(minPrice) || 0, $lte: Number(maxPrice) || Number.MAX_SAFE_INTEGER });
 /** Text matched literally, not as a regular expression ("(" used to crash the search). */
 const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const getProductsByPriceDescendingRange = async (minPrice, maxPrice) => {
-  return Product.find({
-    view: "unblocked",
-    price: priceBetween(minPrice, maxPrice),
-  })
-    .sort({ price: -1 })
-    .populate("category");
-};
-
-const getProductsByPriceAscendingRange = async (minPrice, maxPrice) => {
-  return Product.find({
-    view: "unblocked",
-    price: priceBetween(minPrice, maxPrice),
-  })
-    .sort({ price: 1 })
-    .populate("category");
-};
+const getProductsByPriceDescendingRange = (minPrice, maxPrice) => byShownPrice(-1, minPrice, maxPrice);
+const getProductsByPriceAscendingRange = (minPrice, maxPrice) => byShownPrice(1, minPrice, maxPrice);
 
 const displayProductsByName = async (req, res) => {
   try {
