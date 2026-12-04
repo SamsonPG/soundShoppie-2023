@@ -1,6 +1,7 @@
 const Carousel = require("../models/carousel");
 const multer = require("multer");
 const fs = require("fs");
+const { keepImage, forgetImages } = require("../utils/storedImages");
 const sharp = require("sharp");
 const path = require("path");
 // Configure multer storage
@@ -113,6 +114,7 @@ const addCarousel = async (req, res) => {
           thumbnailFilename
         );
         await sharp(thumbnailBuffer).toFile(thumbnailPath);
+        await keepImage("carousel", thumbnailFilename); // survives Render wiping the disk
 
         // Push the thumbnail filename to the images array
         images.push(thumbnailFilename);
@@ -122,6 +124,7 @@ const addCarousel = async (req, res) => {
       }
 
       // Assign the images array to the product object
+      if (carousel.images) await forgetImages("carousel", carousel.images.filter((n) => !images.includes(n)));
       carousel.images = images;
     }
     await carousel.save();
@@ -207,6 +210,7 @@ const updateCarousel = async (req, res) => {
           thumbnailFilename
         );
         await sharp(thumbnailBuffer).toFile(thumbnailPath);
+        await keepImage("carousel", thumbnailFilename); // survives Render wiping the disk
 
         // Push the thumbnail filename to the images array
         images.push(thumbnailFilename);
@@ -216,6 +220,7 @@ const updateCarousel = async (req, res) => {
       }
 
       // Assign the images array to the carousel object
+      if (carousel.images) await forgetImages("carousel", carousel.images.filter((n) => !images.includes(n)));
       carousel.images = images;
     }
     await carousel.save();
@@ -245,6 +250,7 @@ const deleteCarousel = async (req, res) => {
       return res.redirect("/admin/carousel_table");
     }
     // Delete the product's thumbnail files
+    await forgetImages("carousel", carousel.images);
     for (const image of carousel.images) {
       const thumbnailPath = path.join("uploads", "carousel", image);
       if (fs.existsSync(thumbnailPath)) {

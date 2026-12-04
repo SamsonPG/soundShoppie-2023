@@ -102,6 +102,8 @@ app.use(
 app.use("/public", express.static(path.join(__dirname, "public")));
 app.use("/partials", express.static(path.join(__dirname, "views/partials")));
 app.use("/uploads", express.static("uploads"));
+// Admin-uploaded images whose file a Render restart wiped: served from MongoDB.
+app.get("/uploads/:folder/:name", require("./utils/storedImages").serveStoredImage);
 
 // Fav badge in the navbar (like the cart count): wishlist size for signed-in pages, including
 // pages rendered as the answer to a form POST (order placed, sign-up). After the static files,

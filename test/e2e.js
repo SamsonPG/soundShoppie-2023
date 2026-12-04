@@ -287,6 +287,24 @@ const check = async (kind, name, fn) => {
     const goneAfterRealClick = !(await Product.exists({ _id: throwaway._id }));
     return { ok: Boolean(kept) && goneAfterRealClick, detail: `cross-site ${res.status} kept=${Boolean(kept)}; admin's own click deletes=${goneAfterRealClick}` };
   });
+  await check("works", "admin's product photo survives a disk wipe (Render restart), and goes with the product", async () => {
+    const fs = require("node:fs");
+    const form = new FormData();
+    for (const [k, v] of Object.entries({ title: "E2E photo product", categoryId: String(red.category), price: "999", offerprice: "0", status: "inactive", description: "x", stock: "3" })) form.append(k, v);
+    form.append("images", new Blob([fs.readFileSync(path.join(repo, "uploads", "carousel", "banner-speaker.jpg"))], { type: "image/jpeg" }), "e2e-photo.jpg");
+    await admin.post("/product/add", form);
+    const p = await Product.findOne({ title: "E2E photo product" });
+    const name = p && p.images[0];
+    const file = name && path.join(repo, "uploads", "product", name);
+    if (file && fs.existsSync(file)) fs.unlinkSync(file); // what a restart does to the disk
+    const afterWipe = name ? await client().get(`/uploads/product/${name}`) : { status: 0, headers: new Headers() };
+    const refilled = !!file && fs.existsSync(file);
+    if (p) await admin.get(`/product/delete/${p._id}`, { "sec-fetch-site": "same-origin" });
+    if (file && fs.existsSync(file)) fs.unlinkSync(file);
+    const afterDelete = name ? await client().get(`/uploads/product/${name}`) : { status: 0 };
+    const ok = !!name && afterWipe.status === 200 && /image\//.test(afterWipe.headers.get("content-type")) && refilled && afterDelete.status === 404;
+    return { ok, detail: `photo ${name ? "saved" : "missing"}; after wipe ${afterWipe.status} ${afterWipe.headers.get("content-type")}, disk refilled ${refilled}; after product delete ${afterDelete.status}` };
+  });
   await check("attack", "upload a banner image without signing in", async () => {
     const fs = require("node:fs");
     const dir = path.join(repo, "uploads"); // where the admin upload middleware stores files

@@ -88,7 +88,7 @@ const addCategory = async (req, res) => {
 const renderAddCategoryPage = (req, res) => {
   if (req.session.admin) {
     res.render("admin/add_category", {
-      title: "Add Users",
+      title: "Add Category",
       message: req.session.message,
     });
   } else {

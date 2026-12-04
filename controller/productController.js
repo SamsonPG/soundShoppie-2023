@@ -7,6 +7,7 @@ const multer = require("multer");
 const sharp = require("sharp");
 const path = require("path");
 const fs = require("fs");
+const { keepImage, forgetImages } = require("../utils/storedImages");
 const Order = require("../models/order");
 const Cart = require("../models/cart");
 // const { refreshUserSession } = require("../routes/user");
@@ -147,6 +148,7 @@ const addProduct = async (req, res) => {
           thumbnailFilename
         );
         await sharp(thumbnailBuffer).toFile(thumbnailPath);
+        await keepImage("product", thumbnailFilename); // survives Render wiping the disk
 
         // Push the thumbnail filename to the images array
         images.push(thumbnailFilename);
@@ -156,6 +158,7 @@ const addProduct = async (req, res) => {
       }
 
       // Assign the images array to the product object
+      if (product.images) await forgetImages("product", product.images.filter((n) => !images.includes(n)));
       product.images = images;
     }
 
@@ -275,6 +278,7 @@ const updateProduct = async (req, res) => {
           thumbnailFilename
         );
         await sharp(thumbnailBuffer).toFile(thumbnailPath);
+        await keepImage("product", thumbnailFilename); // survives Render wiping the disk
 
         // Push the thumbnail filename to the images array
         images.push(thumbnailFilename);
@@ -284,6 +288,7 @@ const updateProduct = async (req, res) => {
       }
 
       // Assign the images array to the product object
+      if (product.images) await forgetImages("product", product.images.filter((n) => !images.includes(n)));
       product.images = images;
     }
 
@@ -333,6 +338,7 @@ const deleteProduct = async (req, res) => {
       return res.redirect("/admin/products");
     } else {
       // Delete the product's thumbnail files
+      await forgetImages("product", product.images);
       for (const image of product.images) {
         const thumbnailPath = path.join("uploads", "product", image);
         if (fs.existsSync(thumbnailPath)) {
