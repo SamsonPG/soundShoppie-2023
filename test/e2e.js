@@ -83,17 +83,19 @@ const check = async (kind, name, fn) => {
     const res = await A.c.get("/userHome");
     return { ok: res.status === 200 && res.text.includes("/userlogout"), detail: `GET /userHome ${res.status}` };
   });
-  await check("works", "sign up with a profile photo stores the photo", async () => {
+  await check("works", "sign up with a profile photo: photo kept in the database, survives a disk wipe", async () => {
     const fs = require("node:fs");
     const form = new FormData();
     for (const [k, v] of Object.entries({ name: "Photo Shopper", email: "photo@e2e.test", mobile: "9000000099", password: "photo-pass-long" })) form.append(k, v);
     form.append("image", new Blob([fs.readFileSync(path.join(repo, "uploads", "carousel", "banner-speaker.jpg"))], { type: "image/jpeg" }), "me.jpg");
     const res = await client().post("/homeadd", form);
-    const u = await User.findOne({ email: "photo@e2e.test" });
-    const file = u && u.image && path.join(repo, "uploads", "user", u.image);
-    const stored = !!file && fs.existsSync(file);
-    if (stored) fs.unlinkSync(file);
-    return { ok: stored, detail: `status ${res.status}, account ${u ? "created" : "missing"}, photo ${stored ? "stored" : "not stored"}` };
+    const u = await User.findOne({ email: "photo@e2e.test" }).select("+imageData");
+    const onDisk = !!(u && u.image) && fs.existsSync(path.join(repo, "uploads", "user", u.image)); // Render wipes the disk
+    const served = u && u.image ? await client().get(`/userimage/${u.image}`) : { status: 0, headers: new Headers() };
+    const gone = await client().get("/userimage/1700000000000-lost.jpg"); // a photo lost before this fix
+    const ok = res.status === 200 && !!u?.imageData?.length && !onDisk && served.status === 200 &&
+      /image\/jpeg/.test(served.headers.get("content-type")) && gone.status === 302 && /default-avatar/.test(gone.location);
+    return { ok, detail: `sign-up ${res.status}, ${u?.imageData?.length || 0}-byte photo in DB, on disk ${onDisk}, served ${served.status} ${served.headers.get("content-type")}, lost photo → ${gone.status} ${gone.location}` };
   });
   await check("works", "log out, then log in with email + password", async () => {
     await A.c.get("/userlogout");

@@ -2,6 +2,7 @@ const express = require("express");
 const mongoose = require("mongoose");
 const userRouter = express.Router();
 const User = require("../models/users");
+const { setUserPhoto } = require("../utils/userPhoto");
 const multer = require("multer");
 const sharp = require("sharp");
 const path = require("path");
@@ -98,12 +99,19 @@ const storage = multer.diskStorage({
 // Create multer instance
 const upload = multer({ storage: storage, ...require("../middlewares/uploadLimits") });
 
-// Serve the user's image
-userRouter.get("/userimage/:image", (req, res) => {
+// Serve the user's image: from MongoDB (utils/userPhoto.js), else an old photo still on disk,
+// else the default avatar (Render's disk is wiped on restart, so old files disappear).
+userRouter.get("/userimage/:image", async (req, res) => {
   // basename only: "/userimage/..%2F..%2F.env" used to resolve outside uploads/user.
   const image = path.basename(String(req.params.image || ""));
   if (!image || image.startsWith(".")) return res.status(404).end();
-  res.sendFile(path.join(__dirname, "..", "uploads", "user", image));
+  if (User.db.readyState === 1) {
+    const owner = await User.findOne({ image }).select("+imageData").catch(() => null);
+    if (owner && owner.imageData) return res.type("jpeg").send(owner.imageData);
+  }
+  const file = path.join(__dirname, "..", "uploads", "user", image);
+  if (fs.existsSync(file)) return res.sendFile(file);
+  res.redirect("/public/images/default-avatar.jpeg");
 });
 
 userRouter.get(
@@ -291,25 +299,7 @@ userRouter.post(
         password: hashedPassword,
       });
 
-      if (req.file) {
-        // Generate thumbnail from the uploaded image
-        const thumbnailBuffer = await sharp(req.file.path)
-          .resize(100) // Adjust the size as per your requirements
-          .toBuffer();
-
-        // Save the thumbnail with a different filename
-        const thumbnailFilename = `${Date.now()}-thumbnail-${
-          req.file.originalname
-        }`;
-        const thumbnailPath = path.join("uploads", "user", thumbnailFilename);
-        await sharp(thumbnailBuffer).toFile(thumbnailPath);
-
-        // Assign the thumbnail filename to the user object
-        user.image = thumbnailFilename;
-
-        // Delete the temporary uploaded file
-        fs.unlinkSync(req.file.path);
-      }
+      if (req.file) await setUserPhoto(user, req.file);
       user.isLoggedIn = true;
       await user.save();
 

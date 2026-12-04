@@ -48,7 +48,13 @@ const userSchema = new mongoose.Schema({
     type: [addressSchema],
   },
   image: {
-    type: String, // Assuming the image will be stored as a file path
+    type: String, // the photo's name in its URL: /userimage/<image>
+  },
+  // The photo itself (100px JPEG, utils/userPhoto.js). select:false keeps it out of sessions
+  // and pages; only the /userimage route asks for it.
+  imageData: {
+    type: Buffer,
+    select: false,
   },
   access: {
     type: String,

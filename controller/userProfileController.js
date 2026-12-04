@@ -1,5 +1,6 @@
 const express = require("express");
 const User = require("../models/users");
+const { setUserPhoto } = require("../utils/userPhoto");
 const multer = require("multer");
 const sharp = require("sharp");
 const path = require("path");
@@ -84,24 +85,7 @@ const updateProfilePicture = async (req, res) => {
     }
 
     if (req.file) {
-      // Generate thumbnail from the uploaded image
-      const thumbnailBuffer = await sharp(req.file.path)
-        .resize(100) // Adjust the size as per your requirements
-        .toBuffer();
-
-      // Save the thumbnail with a different filename
-      const thumbnailFilename = `${Date.now()}-thumbnail-${
-        req.file.originalname
-      }`;
-      const thumbnailPath = path.join("uploads", "user", thumbnailFilename);
-      await sharp(thumbnailBuffer).toFile(thumbnailPath);
-
-      // Assign the thumbnail filename to the user object
-      user.image = thumbnailFilename;
-
-      // Delete the temporary uploaded file
-      fs.unlinkSync(req.file.path);
-
+      await setUserPhoto(user, req.file);
       await user.save();
 
       req.session.message = {
