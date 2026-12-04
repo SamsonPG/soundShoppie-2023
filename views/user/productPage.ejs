@@ -38,36 +38,7 @@
     color: #333;
   }
 </style>
-<script>
-  const scrollContainer = document.querySelector('.scroll-container2');
-  const scrollContent = scrollContainer.querySelector('.scroll-content');
-  let isScrollPaused = false;
 
-  // Pause the animation when hovering over the scroll container or on touch
-  scrollContainer.addEventListener('mouseenter', pauseScrollAnimation);
-  scrollContainer.addEventListener('mouseleave', resumeScrollAnimation);
-  scrollContainer.addEventListener('touchstart', pauseScrollAnimation);
-  scrollContainer.addEventListener('touchend', resumeScrollAnimation);
-
-  // Function to pause the scroll animation
-  function pauseScrollAnimation() {
-    isScrollPaused = true;
-    scrollContent.style.animationPlayState = 'paused';
-  }
-
-  // Function to resume the scroll animation
-  function resumeScrollAnimation() {
-    isScrollPaused = false;
-    scrollContent.style.animationPlayState = 'running';
-  }
-
-  // Check if the animation should be paused on scroll
-  window.addEventListener('scroll', function() {
-    if (isScrollPaused) {
-      scrollContent.style.animationPlayState = 'paused';
-    }
-  });
-</script>
 </head><body>
 <!-- Side-Nav -->
 
@@ -229,16 +200,23 @@ id="sidebar"
   
   <div class="container">
     <h2 class="text-start mb-4 mb-md-0 m-5">Other Products</h2>
-    <!-- Start of Card Deck Layout -->
-    <div class="scroll-container2">
-    <div class="scroll-content">
-      <% if (products) {
-        products.forEach(function(product) { %><% if (product.view=== "unblocked") { %>
-          <%- include('../layout/partials/productCard', { product, categories }) %>   <% } %>
-      <% });%>
-     <% } %>
+    <%# A strip that loops right to left and pauses on hover (or keyboard focus). The list is drawn
+        twice and moves by exactly one copy, so the loop has no jump. The copy is hidden from
+        screen readers and the keyboard. The product being viewed isn't repeated here. %>
+    <% const otherProducts = (products || []).filter((p) => p.view === "unblocked" && String(p._id) !== String(product._id)); %>
+    <% if (otherProducts.length) { %>
+    <div class="scroll-container2" role="region" aria-label="Other products">
+      <div class="scroll-content" style="--marquee-duration: <%= Math.max(20, otherProducts.length * 6) %>s">
+        <% for (const copy of [0, 1]) { %>
+        <div class="marquee-set"<% if (copy) { %> aria-hidden="true" inert<% } %>>
+          <% otherProducts.forEach(function (product) { %>
+            <%- include('../layout/partials/productCard', { product, categories }) %>
+          <% }); %>
+        </div>
+        <% } %>
+      </div>
     </div>
-  </div>
+    <% } %>
   </div>
 <!-- </di|v> -->
 

@@ -1092,29 +1092,39 @@ button.switch-month:hover {
   padding: 10px;
 }
 
+/* "Other Products": the list is drawn twice and moves left by one copy, then repeats seamlessly. */
 .scroll-content {
   display: flex;
-  animation: scroll 50s linear infinite;
-  white-space: nowrap;
-  animation-play-state: running; /* Initially set the animation state to running */
+  width: max-content;
+  animation: marquee var(--marquee-duration, 120s) linear infinite;
 }
 
-.scroll-container2:hover .scroll-content {
-  animation-play-state: paused; /* Pause the animation when hovering over the scroll container */
+.marquee-set {
+  display: flex;
+  flex-shrink: 0;
 }
 
-@keyframes scroll {
-  0% {
-    transform: translateX(-0px);
+.scroll-container2:hover .scroll-content,
+.scroll-container2:focus-within .scroll-content {
+  animation-play-state: paused;
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
   }
-  10% {
-    transform: translateX(0%);
+  to {
+    transform: translateX(-50%);
   }
-  90% {
-    transform: translateX(calc(-100% + 100vw - 0px));
+}
+
+/* People who ask for less motion get a strip they can swipe instead. */
+@media (prefers-reduced-motion: reduce) {
+  .scroll-content {
+    animation: none;
   }
-  100% {
-    transform: translateX(calc(-100% + 100vw));
+  .scroll-container2 {
+    overflow-x: auto;
   }
 }
 

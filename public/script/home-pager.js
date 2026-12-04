@@ -16,9 +16,11 @@
       grid.replaceWith(nextGrid);
       document.getElementById("home-pager").replaceWith(nextPager);
       if (push) history.pushState({ homePager: true }, "", url);
-      // If the grid's start scrolled out of view (long grids on phones), bring it back gently.
-      const top = nextGrid.getBoundingClientRect().top;
-      if (top < 0) window.scrollBy({ top: top - 80, behavior: "smooth" });
+      // Show the new page from its "Our Products" heading, just below the fixed top bar.
+      const heading = document.getElementById("home-products-heading") || nextGrid;
+      const bar = document.querySelector(".navbar.fixed-top");
+      const barBottom = bar ? bar.getBoundingClientRect().bottom : 0;
+      window.scrollBy({ top: heading.getBoundingClientRect().top - barBottom - 8, behavior: "smooth" });
     } catch (e) {
       location.href = url; // anything unexpected: a normal page load
     }
