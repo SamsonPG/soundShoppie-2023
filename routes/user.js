@@ -82,6 +82,9 @@ userRouter.post("/login", async (req, res) => {
 });
 
 // Configure multer storage and destination
+// uploads/ is git-ignored, so on a fresh deploy uploads/user doesn't exist and multer (with a
+// destination function) won't create it: every sign-up with a profile photo used to fail.
+fs.mkdirSync("uploads/user", { recursive: true });
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     cb(null, "uploads/user"); // Specify the folder where the uploaded files will be stored

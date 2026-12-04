@@ -604,7 +604,7 @@
       // Check if an address is selected
       if (!selectedAddressIndex) {
         // Show alert if no address is selected
-        alert("Please select an address.");
+        showAlert("Please select an address.");
         return;
       }
 
@@ -639,7 +639,7 @@
       // Check if an address is selected
       if (!selectedAddressIndex) {
         // Show alert if no address is selected
-        alert("Please select an address.");
+        showAlert("Please select an address.");
         return;
       }
   
@@ -657,7 +657,7 @@
         .then((response) => response.json())
         .then((data) => {
           if (!data.orderId) {
-            alert(data.error || "Online payment is not available right now.");
+            showAlert(data.error || "Online payment is not available right now.");
             return;
           }
           // Key, amount and order all come from the server; the amount is what it worked out.

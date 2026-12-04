@@ -84,7 +84,7 @@
                   <a
                     href="/carousel/delete/<%= carousel._id %>"
                     class="text-danger"
-                    onclick="return confirm('Are you sure you want to delete this <%= carousel.heading %> carousel?');"
+                    data-confirm="Are you sure you want to delete this <%= carousel.heading %> carousel?"
                     data-bs-target="#deleteCategoryModal-<%= carousel._id %>"
                   >
                     <i class="fas fa-trash fa-lg mx-1"></i>

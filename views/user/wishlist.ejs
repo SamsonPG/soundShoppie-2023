@@ -169,13 +169,13 @@
 <script>
   // Delete product
   document.querySelectorAll(".delete-btn").forEach((btn) => {
-    btn.addEventListener("click", (event) => {
+    btn.addEventListener("click", async (event) => {
       const index = event.target.dataset.index;
       // Show an alert to confirm before deleting the product
       if (
-        !window.confirm(
+        !(await askConfirm(
           "Are you sure you want to delete this item from the wishlist?"
-        )
+        ))
       ) {
         return; // User canceled the deletion, do nothing
       }

@@ -14,56 +14,56 @@
     
     // Validation for name field
     if (name == "") {
-      alert("Name must be filled out");
+      showAlert("Name must be filled out");
       return false;
     }
   
     // Validate name
     var nameRegex = /^[A-Za-z\s]+$/;
     if (!nameRegex.test(name)) {
-      alert("Name should only contain letters and spaces.");
+      showAlert("Name should only contain letters and spaces.");
       return false;
     }
   
     // Validation for email field
     if (email == "") {
-      alert("Email must be filled");
+      showAlert("Email must be filled");
       return false;
     } else {
       // regex for email validation
-      var emailRegex = /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/;
+      var emailRegex = /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,})+$/;
   
       if (!emailRegex.test(email)) {
-        alert("Invalid email address");
+        showAlert("Invalid email address");
         return false;
       }
     }
   
     // Validation for password field
     if (password == "") {
-      alert("Password must be filled out");
+      showAlert("Password must be filled out");
       return false;
     } else if (password.length < 8) {
-      alert("Password must be at least 8 characters long");
+      showAlert("Password must be at least 8 characters long");
       return false;
     }
      // Validation for confirm Password
     var password = document.getElementById("password").value;
     var confirmPassword = document.getElementById("confirmPassword").value;
     if (password !== confirmPassword) {
-      alert("Passwords do not match.");
+      showAlert("Passwords do not match.");
       return false;
     }
     // Validation for mobile field
     if (mobile == "") {
-      alert("Mobile must be filled out");
+      showAlert("Mobile must be filled out");
       return false;
     } else {
       // regex for mobile validation
       var mobileRegex = /^\d{10}$/;
   
       if (!mobileRegex.test(mobile)) {
-        alert("Invalid mobile number");
+        showAlert("Invalid mobile number");
         return false;
       }
     }
@@ -470,7 +470,6 @@ $('#searchForm').submit(function(event) {
   highlightActiveMenuItem();
 </script>
 
-<script src="/app.js"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {

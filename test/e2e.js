@@ -83,6 +83,18 @@ const check = async (kind, name, fn) => {
     const res = await A.c.get("/userHome");
     return { ok: res.status === 200 && res.text.includes("/userlogout"), detail: `GET /userHome ${res.status}` };
   });
+  await check("works", "sign up with a profile photo stores the photo", async () => {
+    const fs = require("node:fs");
+    const form = new FormData();
+    for (const [k, v] of Object.entries({ name: "Photo Shopper", email: "photo@e2e.test", mobile: "9000000099", password: "photo-pass-long" })) form.append(k, v);
+    form.append("image", new Blob([fs.readFileSync(path.join(repo, "uploads", "carousel", "banner-speaker.jpg"))], { type: "image/jpeg" }), "me.jpg");
+    const res = await client().post("/homeadd", form);
+    const u = await User.findOne({ email: "photo@e2e.test" });
+    const file = u && u.image && path.join(repo, "uploads", "user", u.image);
+    const stored = !!file && fs.existsSync(file);
+    if (stored) fs.unlinkSync(file);
+    return { ok: stored, detail: `status ${res.status}, account ${u ? "created" : "missing"}, photo ${stored ? "stored" : "not stored"}` };
+  });
   await check("works", "log out, then log in with email + password", async () => {
     await A.c.get("/userlogout");
     const login = await A.c.post("/login", { email: A.u.email, password: A.u.password });

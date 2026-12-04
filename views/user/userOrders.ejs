@@ -134,8 +134,7 @@
 
             
               <td>
-                <% if (order.orderStatus === 'Processing' || order.orderStatus
-                === 'Shipped' || order.orderStatus === 'Delayed') { %>
+                <% if (order.orderStatus === 'Processing' || order.orderStatus === 'Delayed') { /* same rule as the server */ %>
                 <button
                   type="button"
                   class="btn btn-primary border-0 m-3"
@@ -204,8 +203,8 @@
       />Orders List</h5>
 </div>
 <script>
-  function sendStatusCancel(orderId, orderStatus) {
-    if (confirm("Are you sure you want to cancel this order?")) {
+  async function sendStatusCancel(orderId, orderStatus) {
+    if (await askConfirm("Are you sure you want to cancel this order?")) {
       return fetch(`/user/order/update/${orderId}`, {
         method: "POST",
         headers: {
@@ -224,13 +223,12 @@
         .then((responseData) => {
          location.reload(); // Reload the window
         })
-        .catch((error) => {
-        });
+        .catch(() => showAlert("Sorry, this order could not be updated. Please refresh and try again.", "error"));
     }
   }
   
-  function sendStatusReturn(orderId, orderStatus) {
-    const returnReason = prompt("Please enter the return reason:");
+  async function sendStatusReturn(orderId, orderStatus) {
+    const returnReason = await askText("Please enter the return reason:");
     if (returnReason) {
       return fetch(`/user/order/update/${orderId}`, {
         method: "POST",
@@ -251,8 +249,7 @@
         .then((responseData) => {
          location.reload(); // Reload the window
         })
-        .catch((error) => {
-        });
+        .catch(() => showAlert("Sorry, this order could not be updated. Please refresh and try again.", "error"));
     }
   }
 </script>

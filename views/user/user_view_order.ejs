@@ -200,8 +200,7 @@
                 if(order.orderStatus === 'Return Cancelled') { %>Return
                 Cancelled<% } %>
                 </button>
-                  <% if (order.orderStatus === 'Processing' || order.orderStatus
-                    === 'Shipped' || order.orderStatus === 'Delayed') { %>
+                  <% if (order.orderStatus === 'Processing' || order.orderStatus === 'Delayed') { /* same rule as the server */ %>
                     <button
                       type="button"
                       class="btn btn-primary border-0 m-3"
@@ -284,8 +283,8 @@
   </button></div>    
   
 <script>
-  function sendStatusCancel(orderId, orderStatus) {
-    if (confirm("Are you sure you want to cancel this order?")) {
+  async function sendStatusCancel(orderId, orderStatus) {
+    if (await askConfirm("Are you sure you want to cancel this order?")) {
       return fetch(`/user/order/update/${orderId}`, {
         method: "POST",
         headers: {
@@ -304,13 +303,12 @@
         .then((responseData) => {
           location.reload(); // Reload the window
         })
-        .catch((error) => {
-        });
+        .catch(() => showAlert("Sorry, this order could not be updated. Please refresh and try again.", "error"));
     }
   }
 
-  function sendStatusReturn(orderId, orderStatus) {
-    const returnReason = prompt("Please enter the return reason:");
+  async function sendStatusReturn(orderId, orderStatus) {
+    const returnReason = await askText("Please enter the return reason:");
     if (returnReason) {
       return fetch(`/user/order/update/${orderId}`, {
         method: "POST",
@@ -331,16 +329,15 @@
         .then((responseData) => {
           location.reload(); // Reload the window
         })
-        .catch((error) => {
-        });
+        .catch(() => showAlert("Sorry, this order could not be updated. Please refresh and try again.", "error"));
     }
   }
 </script>
 <script>
   document.querySelectorAll(".return-Confirm-Button").forEach((btn) => {
-    btn.addEventListener("click", (event) => {
+    btn.addEventListener("click", async (event) => {
       const orderId = event.target.dataset.id;
-      const confirmation = confirm(
+      const confirmation = await askConfirm(
         "Are you sure you want to approve or cancel the return for this order?"
       );
       if (confirmation) {
@@ -351,17 +348,16 @@
         updateOrderStatus(orderId, status, null, null)
           .then((response) => {
             if (response.ok) {
-              alert("Order status updated successfully");
-              window.location.reload();
+              showAlert("Order status updated successfully", "success").then(() => window.location.reload());
             } else {
-              alert("Failed to update order status");
+              showAlert("Failed to update order status");
             }
           })
           .catch((error) => {
-            alert("An error occurred while updating the order status");
+            showAlert("An error occurred while updating the order status");
           });
       } else {
-        const declineConfirmation = confirm(
+        const declineConfirmation = await askConfirm(
           "Are you sure you want to decline the return for this order?"
         );
         if (declineConfirmation) {
@@ -369,14 +365,13 @@
           updateOrderStatus(orderId, status, null, null)
             .then((response) => {
               if (response.ok) {
-                alert("Order status updated successfully");
-                window.location.reload();
+                showAlert("Order status updated successfully", "success").then(() => window.location.reload());
               } else {
-                alert("Failed to update order status");
+                showAlert("Failed to update order status");
               }
             })
             .catch((error) => {
-             alert("An error occurred while updating the order status");
+             showAlert("An error occurred while updating the order status");
             });
         }
       }
@@ -439,7 +434,7 @@
       !deliveredDateTime || deliveredDateTime >= shippedDateTime;
 
     if (isShippedOrDelivered && shippedDateTime > currentDate) {
-      alert("Shipped date cannot be in the future");
+      showAlert("Shipped date cannot be in the future");
       return;
     }
 
@@ -448,7 +443,7 @@
       shippedDateTime &&
       !isDeliveredDateTimeValid
     ) {
-      alert("Delivered date cannot be before the shipped date");
+      showAlert("Delivered date cannot be before the shipped date");
       return;
     }
 
@@ -470,14 +465,13 @@
     )
       .then((response) => {
         if (response.ok) {
-          alert("Order status updated successfully");
-          window.location.reload();
+          showAlert("Order status updated successfully", "success").then(() => window.location.reload());
         } else {
-          alert("Failed to update order status");
+          showAlert("Failed to update order status");
         }
       })
       .catch((error) => {
-       alert("An error occurred while updating the order status");
+       showAlert("An error occurred while updating the order status");
       });
   }
 

@@ -2049,3 +2049,6 @@ body.site {
 body.site > .site-footer {
   margin-top: auto;
 }
+
+/* SweetAlert2: dark text on the brand yellow (white on #c9bc43 is ~2:1, unreadable). */
+.swal2-popup .swal2-styled.swal2-confirm { color: #212529; }

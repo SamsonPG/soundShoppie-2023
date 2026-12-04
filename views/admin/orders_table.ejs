@@ -108,7 +108,7 @@
                   <a href="/admin/order/view/<%= order._id %>" class="text-success">
                     <i class="fa-solid fa-eye"></i>
                   </a>
-                  <a href="/admin/order/delete/<%= order._id %>" class="text-danger" onclick="return confirm('Are you sure you want to delete this order?');">
+                  <a href="/admin/order/delete/<%= order._id %>" class="text-danger" data-confirm="Are you sure you want to delete this order?">
                     <i class="fas fa-trash fa-lg mx-1"></i>
                   </a>
                 </td>
@@ -143,38 +143,36 @@
 
 <script>
   document.querySelectorAll(".return-Confirm-Button").forEach((btn) => {
-    btn.addEventListener("click", (event) => {
+    btn.addEventListener("click", async (event) => {
       const orderId = event.target.dataset.id;
-      const confirmation = confirm("Are you sure you want to approve or cancel the return for this order?");
+      const confirmation = await askConfirm("Are you sure you want to approve or cancel the return for this order?");
       if (confirmation) {
         const status = event.target.innerHTML === "Confirm Return" ? "Return Approved" : "Return Cancelled";
         updateOrderStatus(orderId, status, null, null)
           .then((response) => {
             if (response.ok) {
-              alert("Order status updated successfully");
-              window.location.reload();
+              showAlert("Order status updated successfully", "success").then(() => window.location.reload());
             } else {
-              alert("Failed to update order status");
+              showAlert("Failed to update order status");
             }
           })
           .catch((error) => {
-             alert("An error occurred while updating the order status");
+             showAlert("An error occurred while updating the order status");
           });
       } else {
-        const declineConfirmation = confirm("Are you sure you want to decline the return for this order?");
+        const declineConfirmation = await askConfirm("Are you sure you want to decline the return for this order?");
         if (declineConfirmation) {
           const status = "Return Cancelled";
           updateOrderStatus(orderId, status, null, null)
             .then((response) => {
               if (response.ok) {
-                alert("Order status updated successfully");
-                window.location.reload();
+                showAlert("Order status updated successfully", "success").then(() => window.location.reload());
               } else {
-                alert("Failed to update order status");
+                showAlert("Failed to update order status");
               }
             })
             .catch((error) => {
-             alert("An error occurred while updating the order status");
+             showAlert("An error occurred while updating the order status");
             });
         }
       }
@@ -212,12 +210,12 @@
     const isDeliveredDateTimeValid = !deliveredDateTime || deliveredDateTime >= shippedDateTime;
   
     if (isShippedOrDelivered && shippedDateTime > currentDate) {
-      alert("Shipped date cannot be in the future");
+      showAlert("Shipped date cannot be in the future");
       return;
     }
   
     if (orderStatus === 'Delivered' && shippedDateTime && !isDeliveredDateTimeValid) {
-      alert("Delivered date cannot be before the shipped date");
+      showAlert("Delivered date cannot be before the shipped date");
       return;
     }
   
@@ -234,14 +232,13 @@
     updateOrderStatus(orderId, orderStatus, shippedTimestamp, deliveredTimestamp)
       .then((response) => {
         if (response.ok) {
-          alert("Order status updated successfully");
-          window.location.reload();
+          showAlert("Order status updated successfully", "success").then(() => window.location.reload());
         } else {
-          alert("Failed to update order status");
+          showAlert("Failed to update order status");
         }
       })
       .catch((error) => {
-        alert("An error occurred while updating the order status");
+        showAlert("An error occurred while updating the order status");
       });
   }
   

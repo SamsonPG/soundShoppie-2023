@@ -48,7 +48,7 @@
 
     // Check if mobile number is empty or not a valid mobile number
     if (mobileInput.value === "" || !validateMobile(mobileInput.value)) {
-      alert("Please enter a valid mobile number.");
+      showAlert("Please enter a valid mobile number.");
       mobileInput.focus();
       return false;
     }

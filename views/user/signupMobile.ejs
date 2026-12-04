@@ -107,37 +107,37 @@
         const mobileInput = document.getElementById("mobile");
 
         if (nameInput.value === "") {
-          alert("Please enter your name.");
+          showAlert("Please enter your name.");
           nameInput.focus();
           return false;
         }
 
         if (emailInput.value === "") {
-          alert("Please enter your email.");
+          showAlert("Please enter your email.");
           emailInput.focus();
           return false;
         }
 
         if (passwordInput.value === "") {
-          alert("Please enter a password.");
+          showAlert("Please enter a password.");
           passwordInput.focus();
           return false;
         }
 
         if (confirmPasswordInput.value === "") {
-          alert("Please confirm your password.");
+          showAlert("Please confirm your password.");
           confirmPasswordInput.focus();
           return false;
         }
 
         if (passwordInput.value !== confirmPasswordInput.value) {
-          alert("Passwords do not match.");
+          showAlert("Passwords do not match.");
           confirmPasswordInput.focus();
           return false;
         }
 
         if (mobileInput.value === "") {
-          alert("Please enter your mobile number.");
+          showAlert("Please enter your mobile number.");
           mobileInput.focus();
           return false;
         }

@@ -64,7 +64,7 @@
                   <a
                     href="/coupon/delete/<%= coupon._id %>"
                     class="text-danger"
-                    onclick="return confirm('Are you sure you want to delete this coupon?');"
+                    data-confirm="Are you sure you want to delete this coupon?"
                     data-bs-target="#deleteCouponModal-<%= coupon._id %>"
                   >
                     <i class="fas fa-trash fa-lg mx-1"></i>

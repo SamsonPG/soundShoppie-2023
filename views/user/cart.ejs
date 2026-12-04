@@ -218,7 +218,7 @@
         
             if (couponCode.length < 3 || couponCode.length > 5) {
               // Display an alert or perform any desired action for an invalid coupon length
-              alert("Invalid coupon code length. Coupon code must be between 3 and 5 characters.");
+              showAlert("Invalid coupon code length. Coupon code must be between 3 and 5 characters.");
               return;
             }
         
@@ -322,7 +322,7 @@
     <script>
       // Increment quantity
       document.querySelectorAll(".increment-btn").forEach((btn) => {
-        btn.addEventListener("click", (event) => {
+        btn.addEventListener("click", async (event) => {
           const itemId = event.target.dataset.id;
           // Redirect the user to the server endpoint to increment the quantity
           window.location.href = `/cart/increment/${itemId}`;
@@ -331,16 +331,16 @@
 
       // Decrement quantity
       document.querySelectorAll(".decrement-btn").forEach((btn) => {
-        btn.addEventListener("click", (event) => {
+        btn.addEventListener("click", async (event) => {
           const itemId = event.target.dataset.id;
           const quantityElement = event.target.nextElementSibling;
           const currentQuantity = parseInt(quantityElement.textContent);
 
           if (currentQuantity === 1) {
             if (
-              !window.confirm(
+              !(await askConfirm(
                 "Are you sure you want to delete this item from the cart?"
-              )
+              ))
             ) {
               return; // User canceled the deletion, do nothing
             }
@@ -353,13 +353,13 @@
 
       // Delete product
       document.querySelectorAll(".delete-btn").forEach((btn) => {
-        btn.addEventListener("click", (event) => {
+        btn.addEventListener("click", async (event) => {
           const itemId = event.target.dataset.id;
           // Show an alert to confirm before deleting the product
           if (
-            !window.confirm(
+            !(await askConfirm(
               "Are you sure you want to delete this item from the cart?"
-            )
+            ))
           ) {
             return; // User canceled the deletion, do nothing
           }
