@@ -306,29 +306,7 @@
   });
 </script>
 
-    <script>
-      $(document).ready(function () {
-        $("#price-range-slider").slider({
-          range: true,
-          min: 0,
-          max: 1000,
-          values: [0, 1000],
-          step: 10,
-          slide: function (event, ui) {
-            $("#price-range-values").text(
-              "₹" + ui.values[0] + " - ₹" + ui.values[1]
-            );
-          },
-        });
-
-        $("#price-range-values").text(
-          "₹" +
-            $("#price-range-slider").slider("values", 0) +
-            " - ₹" +
-            $("#price-range-slider").slider("values", 1)
-        );
-      });
-    </script>
+    
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://code.jquery.com/ui/1.13.1/jquery-ui.min.js"></script>
 

@@ -236,7 +236,7 @@
 <script>
   document
     .getElementById("downloadPdf")
-    .addEventListener("click", printAndExport, false);
+    ?.addEventListener("click", printAndExport, false);
 
   function printAndExport() {
     generatePDF();
@@ -275,7 +275,7 @@ html2pdf()
 <script>
   document
     .getElementById("downloadPdfinvoice")
-    .addEventListener("click", printAndExportinvoice, false);
+    ?.addEventListener("click", printAndExportinvoice, false);
 
   function printAndExportinvoice() {
     generatePDFinvoice();
@@ -595,7 +595,7 @@ $('#searchForm').submit(function(event) {
     // Show the custom Add to Home screen prompt when the "Add Website Shortcut" button is clicked
     document
       .getElementById("addShortcutButton")
-      .addEventListener("click", showAddToHomeScreenPrompt);
+      ?.addEventListener("click", showAddToHomeScreenPrompt);
   }
 </script>
 
