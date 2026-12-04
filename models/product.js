@@ -34,6 +34,11 @@ const productSchema = new mongoose.Schema({
     type: [String],
     required: true,
   },
+  // e.g. "Kiran CK on Unsplash": shown under the product photo.
+  photoCredit: {
+    type: String,
+    default: "",
+  },
   view: {
     type: String,
     enum: ["unblocked", "blocked"],

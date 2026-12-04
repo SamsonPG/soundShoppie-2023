@@ -21,22 +21,34 @@ A demo shop again: no real orders, no real money, Razorpay **test mode** only. B
 
 `npm test` runs the regression tests (no database needed). Deploys to Render's free plan from `render.yaml`,
 with a free MongoDB Atlas database; settings are listed in `.env.example`. The 2023 product data could not be
-recovered, so the catalogue is rebuilt from the original product photos (`scripts/seed.js`).
+recovered, so the catalogue is rebuilt (`scripts/seed.js`, which upgrades a live catalogue in place).
 
 ### Photo credits
 
-Twenty product photos are free photos from [Unsplash](https://unsplash.com) under the
-[Unsplash License](https://unsplash.com/license) (free to use; credit not required, given with thanks):
-[Cosmin Ursea](https://unsplash.com/@cosminursea), [Lee Campbell](https://unsplash.com/@leecampbell),
-[Kiran CK](https://unsplash.com/@kiranck123), [C D-X](https://unsplash.com/@cdx2),
-[Yarenci Hdz](https://unsplash.com/@pekeshorked), [Roger Cai](https://unsplash.com/@hi_roger),
-[TheRegisti](https://unsplash.com/@theregisti), [Lynda Sanchez](https://unsplash.com/@naive_eye),
-[Jonas Jacobsson](https://unsplash.com/@jonasjacobsson) [Nicolas J Leclercq](https://unsplash.com/@nicolasjleclercq), [Arturo Añez](https://unsplash.com/@americanaez225),
-[Behnam Norouzi](https://unsplash.com/@behy_studio), [Zakir Hussain](https://unsplash.com/@zakir_hussain),
-[Fausto Sandoval](https://unsplash.com/@uusaez), [Ales Nesetril](https://unsplash.com/@alesnesetril),
-[N1CE](https://unsplash.com/@n1ce), [Jason Leung](https://unsplash.com/@ninjason),
-[Faizur Rehman](https://unsplash.com/@fazurrehman), [Workperch](https://unsplash.com/@workperch)
-and [Charles Patterson](https://unsplash.com/@charlespatterson).
+All 28 product photos (and the three hero banners, made from them) are free photos from
+[Unsplash](https://unsplash.com) under the [Unsplash License](https://unsplash.com/license)
+(free to use; credit not required, given with thanks). Each is cut out onto white and squared;
+the product page shows the photographer too.
+
+- Stefan Riedl: [photo](https://unsplash.com/photos/r2uugFQvAZ0)
+- gomi: [photo 1](https://unsplash.com/photos/QV41ArqYbIE), [photo 2](https://unsplash.com/photos/dWzHgzm6TJ0), [photo 3](https://unsplash.com/photos/xrXQ9dizarg), [photo 4](https://unsplash.com/photos/b9-r9L52UVI)
+- Kuiye Chen: [photo](https://unsplash.com/photos/NuOGFo4PudE)
+- Nidheesh Kavalan: [photo](https://unsplash.com/photos/wscuT4NtHXE)
+- Blaz Erzetic: [photo 1](https://unsplash.com/photos/wkJKmEvOps8), [photo 2](https://unsplash.com/photos/tqAmHGbIPdM), [photo 3](https://unsplash.com/photos/80VLgM7z6yw), [photo 4](https://unsplash.com/photos/POSEpGFATJ0), [photo 5](https://unsplash.com/photos/FVO8Brah-yM), [photo 6](https://unsplash.com/photos/gmD-3m5caxM)
+- Cosmin Ursea: [photo](https://unsplash.com/photos/0QAe85hi_Mw)
+- Kiran CK: [photo](https://unsplash.com/photos/LSNJ-pltdu8)
+- Andrey Matveev: [photo](https://unsplash.com/photos/OnUG2D_cWpg)
+- Yarenci Hdz: [photo](https://unsplash.com/photos/Tt_TIhVpYoM)
+- insung yoon: [photo 1](https://unsplash.com/photos/mru38VH7tII), [photo 2](https://unsplash.com/photos/r8rYXthJOZw), [photo 3](https://unsplash.com/photos/pCLu1XhmGiU)
+- Lynda Sanchez: [photo](https://unsplash.com/photos/-WB52caEpmI)
+- Nicolas Lafargue: [photo](https://unsplash.com/photos/Fj7l30GcAEQ)
+- Moritz Kindler: [photo](https://unsplash.com/photos/en-9cltURag)
+- Behnam Norouzi: [photo](https://unsplash.com/photos/qhqFVkrArIA)
+- Suleman Serwar: [photo](https://unsplash.com/photos/L0NApha-j0w)
+- Sam Grozyan: [photo](https://unsplash.com/photos/uNC9-RgzjTA)
+- Robert Stump: [photo](https://unsplash.com/photos/EZL-sB9tFfI)
+- Mathew Schwartz: [photo](https://unsplash.com/photos/E1n-5Emx38M)
+
 Product names are generic and the descriptions are original; the shop is a demo.
 
 ## The 2023 project

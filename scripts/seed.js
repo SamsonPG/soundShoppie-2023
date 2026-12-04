@@ -1,78 +1,83 @@
 /*
   Demo data for the 2026 portfolio revival.
 
-  The 2023 product records lived in a MongoDB Atlas cluster that can no longer be resumed
-  (its snapshot's MongoDB version is too old), so the catalogue is rebuilt from the product
-  photos still in uploads/product. Names are generic on purpose: this is a demo shop, not a
-  listing of real brand products at real prices. Banners use product-only images (the 2023
-  carousel also held celebrity campaign photos, which are left out).
+  The 2023 product records lived in a MongoDB Atlas cluster that can no longer be resumed (its
+  snapshot's MongoDB version is too old), so the catalogue was rebuilt. Catalogue 2 (Dec 2026):
+  every product photo is a free Unsplash photo (Unsplash License; credit not required, given
+  anyway on the product page and in the README), cut out onto pure white and squared to
+  800x800. Names are generic on purpose: this is a demo shop, not a listing of real brand
+  products at real prices. Descriptions are original.
 
-  - seedDemo(): adds categories, products and banners only when the shop has no products,
-    so it never overwrites edits made in the admin panel. Runs on start (app.js) and via
-    `npm run seed`.
+  - seedDemo(): makes sure the categories, the 25 demo products and the banner exist. It runs
+    on every start (app.js) and via `npm run seed`, but only changes products when the stored
+    catalogue version is older than CATALOGUE_VERSION, so edits made in the admin panel stay.
+    An upgrade updates each old product in place (matched by its old title, `was`), keeping
+    its _id so existing orders, carts and wishlists still point at a real product.
   - ensureAdmin(): creates or updates the admin login from ADMIN_EMAIL + ADMIN_PASSWORD
     (set by the owner on the host; never committed). The password is stored as a bcrypt hash.
 */
 const bcrypt = require("bcryptjs");
+const mongoose = require("mongoose");
 const Admin = require("../models/admin");
 const Category = require("../models/category");
 const Product = require("../models/product");
 const Carousel = require("../models/carousel");
 
+const CATALOGUE_VERSION = 2;
+
 const CATEGORIES = [
   { name: "Headphones", description: "Over-ear and on-ear headphones", offerpercentage: 10 },
   { name: "Earbuds", description: "True wireless earbuds", offerpercentage: 0 },
   { name: "Earphones", description: "Wired and neckband earphones", offerpercentage: 0 },
-  { name: "Speakers", description: "Portable Bluetooth speakers", offerpercentage: 5 },
-  { name: "Accessories", description: "Music players, cases and more", offerpercentage: 0 },
+  { name: "Speakers", description: "Portable and smart speakers", offerpercentage: 5 },
+  { name: "Accessories", description: "Stands, amplifiers and more", offerpercentage: 0 },
 ];
 
-// Only products whose original photos exist at full size (600x800 or 535x400): the other 2023
-// uploads survive only as 100x100 thumbnails, which look blurry on a product page.
+// [title, category, price (INR), description, images, photo credit, title it replaces in catalogue 1]
 const PRODUCTS = [
-  ["Noise Cancelling Over Ear Headphones", "Headphones", 24999, "Wireless over-ear headphones with active noise cancelling, a soft headband and up to 24 hours of listening on a charge.", ["1688621031313-thumbnail-003aqc45mbl_1_.jpg", "1685716829889-thumbnail.jpg", "1685720939512-thumbnail.jpg", "1685721103906-thumbnail.jpg"]],
-  ["Portable Bluetooth Speaker", "Speakers", 12999, "Water-resistant portable speaker with a carry strap, built for the beach, the park and the shower.", ["1685699874813-thumbnail.jpeg", "1685720142592-thumbnail.jpg", "1685721447815-thumbnail.jpeg"]],
-  ["In Ear Wired Earphones", "Earphones", 899, "Lightweight wired in-ear earphones with an inline microphone for calls.", ["1685727527778-thumbnail.jpg", "1685717947149-thumbnail.jpg", "1685717076278-thumbnail.jpg"]],
-  ["Wireless Earbuds With Case", "Earbuds", 19999, "True wireless noise-cancelling earbuds in a fabric-wrapped charging case.", ["1685717848528-thumbnail.jpg"]],
-  ["Earbud Carrying Case", "Accessories", 1299, "Protective earbud case with a metal clip to hang it on a bag.", ["1688534618229-thumbnail.jpg", "1688551983894-thumbnail.jpg", "1688621075737-thumbnail-003aqceb2cvbk-_4_.jpg"]],
-
-  // Added 2026 with free photos from Unsplash (Unsplash License: free to use, credit not
-  // required — given anyway, on the product page and in the README). Generic names on purpose:
-  // the photos are not of a particular brand's model. Descriptions are original.
-  ["Wireless Over Ear Headphones", "Headphones", 9999, "Closed-back wireless headphones with soft cushioned ear cups and a fold-flat design for travel. Photo: Cosmin Ursea on Unsplash.", ["unsplash-0QAe85hi_Mw.jpg"]],
-  ["Leather Wired Headphones", "Headphones", 6499, "On-ear headphones with brushed metal cups and a tan leather headband, wired for zero lag. Photo: Lee Campbell on Unsplash.", ["unsplash-GI6L2pkiZgQ.jpg"]],
-  ["Studio Wired Headphones", "Headphones", 3499, "Lightweight wired headphones with swivel ear cups and a single-sided cable. Photo: Kiran CK on Unsplash.", ["unsplash-LSNJ-pltdu8.jpg"]],
-  ["Bass Boost Wireless Headphones", "Headphones", 4999, "Wireless headphones tuned for deep bass, with on-ear controls and a built-in microphone. Photo: C D-X on Unsplash.", ["unsplash-PDX_a_82obo.jpg"]],
-  ["Red On Ear Wired Headphones", "Headphones", 1299, "Light, colourful on-ear headphones for school, travel and everyday music. Photo: Yarenci Hdz on Unsplash.", ["unsplash-Tt_TIhVpYoM.jpg"]],
-  ["Sport Wireless Earbuds", "Earbuds", 3999, "Secure-fit wireless earbuds that shrug off sweat, with a pocket charging case. Photo: Roger Cai on Unsplash.", ["unsplash-HuTUDQqr88c.jpg"]],
-  ["Wireless Earbuds Midnight Blue", "Earbuds", 2499, "Compact wireless earbuds with touch controls and a slim charging case. Photo: TheRegisti on Unsplash.", ["unsplash-qt9_OfTaaeY.jpg"]],
-  ["Mini Portable Speaker Grey", "Speakers", 2999, "Pocket-size speaker with a wrist strap, for walks, picnics and the shower. Photo: Lynda Sanchez on Unsplash.", ["unsplash-WB52caEpmI.jpg"]],
-  ["Home Bluetooth Speaker", "Speakers", 8999, "Room-filling speaker with a fabric grille, made for the shelf or the desk. Photo: Jonas Jacobsson on Unsplash.", ["unsplash-VSYq9nS-fY0.jpg"]],
-  ["Compact Speaker White", "Speakers", 1999, "Small square speaker with a leather loop, ideal for the bedside. Photo: Nicolas J Leclercq on Unsplash.", ["unsplash-gbG65gRAGx4.jpg"]],
-  ["Classic Wired Earbuds White", "Earphones", 499, "Simple wired earbuds with a 3.5 mm plug, for phones, laptops and long commutes. Photo: Arturo Añez on Unsplash.", ["unsplash-8tl8K-2aINQ.jpg"]],
-  ["Metal In Ear Earphones", "Earphones", 1799, "In-ear earphones with brushed metal housings and a tangle-resistant cable. Photo: Behnam Norouzi on Unsplash.", ["unsplash-qhqFVkrArIA.jpg"]],
-  ["Pro In Ear Monitors", "Earphones", 14999, "Stage-style in-ear monitors with a detachable braided cable and a snug, noise-blocking fit. Photos: Zakir Hussain on Unsplash.", ["unsplash-nbaU01ActXc.jpg", "unsplash-Q4esO4mwiFw.jpg", "unsplash-J5ljA1IiHig.jpg"]],
-  ["Gaming Headset With Mic", "Headphones", 3999, "Over-ear gaming headset with a boom microphone and soft ear cushions for long sessions. Photo: Fausto Sandoval on Unsplash.", ["unsplash-w5m3PIGvkqI.jpg"]],
-  ["Everyday Wireless Headphones", "Headphones", 5999, "Comfortable wireless headphones for work calls, music and everything in between. Photo: Ales Nesetril on Unsplash.", ["unsplash-tSJ6HVplkko.jpg"]],
-  ["Foldable Headphones Black", "Headphones", 2499, "Lightweight headphones that fold flat to slip into a bag. Photo: N1CE on Unsplash.", ["unsplash-z9lkA2Jhyss.jpg"]],
-  ["Noise Cancelling Headphones Matte Black", "Headphones", 14999, "Premium over-ear headphones with a matte finish and active noise cancelling. Photo: Jason Leung on Unsplash.", ["unsplash-xR4JHzr69Og.jpg"]],
-  ["Walnut Headphone Stand", "Accessories", 2999, "Hand-finished walnut stand that keeps headphones off the desk and the headband in shape. Photo: Faizur Rehman on Unsplash.", ["unsplash-SrJA7t3Tsmc.jpg"]],
-  ["Oak Headphone Stand", "Accessories", 1999, "Minimal oak block stand with a curved hanger. Photo: Workperch on Unsplash.", ["unsplash-G8UAl_XAnJs.jpg"]],
-  ["Metal Headphone Stand Black", "Accessories", 1499, "Sturdy black metal stand with a weighted base. Photo: Charles Patterson on Unsplash.", ["unsplash-8NHxsdy_CII.jpg"]],
+  ["Noise Cancelling Over Ear Headphones", "Headphones", 24999, "Over-ear headphones with active noise cancelling, a mesh headband and cushioned cups for all-day listening.", ["unsplash-r2uugFQvAZ0.jpg"], "Stefan Riedl"],
+  ["Marbled Bluetooth Speaker Ocean", "Speakers", 5999, "Hand-marbled portable speaker in ocean blues, so no two are alike. Rechargeable, with a perforated front grille.", ["unsplash-QV41ArqYbIE.jpg", "unsplash-dWzHgzm6TJ0.jpg"], "gomi", "Portable Bluetooth Speaker"],
+  ["Classic Wireless Earbuds White", "Earbuds", 2999, "Lightweight stem earbuds with a relaxed open fit, for calls, podcasts and music.", ["unsplash-NuOGFo4PudE.jpg"], "Kuiye Chen", "In Ear Wired Earphones"],
+  ["Wireless Earbuds With Case", "Earbuds", 14999, "Noise-cancelling in-ear earbuds that charge in a pocket-size magnetic case.", ["unsplash-wscuT4NtHXE.jpg"], "Nidheesh Kavalan"],
+  ["Desktop Headphone Amplifier", "Accessories", 8999, "Compact desktop amplifier with a volume knob and a 6.3 mm output, for driving studio headphones.", ["unsplash-wkJKmEvOps8.jpg"], "Blaz Erzetic", "Earbud Carrying Case"],
+  ["Wireless Over Ear Headphones", "Headphones", 9999, "Closed-back wireless headphones with soft cushioned ear cups and a fold-flat design for travel.", ["unsplash-0QAe85hi_Mw.jpg"], "Cosmin Ursea"],
+  ["Wood Cup Open Back Headphones", "Headphones", 18999, "Open-back headphones with wooden cups and a self-adjusting headband, for a wide, natural sound.", ["unsplash-tqAmHGbIPdM.jpg"], "Blaz Erzetic", "Leather Wired Headphones"],
+  ["Studio Wired Headphones", "Headphones", 3499, "Lightweight wired headphones with swivel ear cups and a single-sided cable.", ["unsplash-LSNJ-pltdu8.jpg"], "Kiran CK"],
+  ["Bass Boost Wireless Headphones", "Headphones", 4999, "Wireless headphones tuned for deep bass, with wood-inlay ear cups and on-ear controls.", ["unsplash-OnUG2D_cWpg.jpg"], "Andrey Matveev"],
+  ["Red On Ear Wired Headphones", "Headphones", 1299, "Light, colourful on-ear headphones for school, travel and everyday music.", ["unsplash-Tt_TIhVpYoM.jpg"], "Yarenci Hdz"],
+  ["Sport Wireless Earbuds", "Earbuds", 3999, "Secure-fit wireless earbuds that shrug off sweat, with a pocket charging case.", ["unsplash-mru38VH7tII.jpg"], "insung yoon"],
+  ["Wireless Earbuds Pro", "Earbuds", 12999, "In-ear earbuds with silicone tips, active noise cancelling and a wireless charging case.", ["unsplash-r8rYXthJOZw.jpg"], "insung yoon", "Wireless Earbuds Midnight Blue"],
+  ["Mini Portable Speaker Grey", "Speakers", 2999, "Pocket-size speaker with a wrist strap, for walks, picnics and the shower.", ["unsplash-WB52caEpmI.jpg"], "Lynda Sanchez"],
+  ["Home Smart Speaker White", "Speakers", 19999, "Room-filling smart speaker wrapped in white mesh fabric, made for the shelf or the kitchen counter.", ["unsplash-Fj7l30GcAEQ.jpg"], "Nicolas Lafargue", "Home Bluetooth Speaker"],
+  ["Compact Smart Speaker Grey", "Speakers", 3499, "Palm-size smart speaker in grey fabric, for the bedside, the desk or a small room.", ["unsplash-en-9cltURag.jpg"], "Moritz Kindler", "Compact Speaker White"],
+  ["True Wireless Earbuds Plus", "Earbuds", 9999, "True wireless earbuds with a slim flip-top case and touch controls.", ["unsplash-pCLu1XhmGiU.jpg"], "insung yoon", "Classic Wired Earbuds White"],
+  ["Metal In Ear Earphones", "Earphones", 1799, "In-ear earphones with brushed metal housings and a tangle-resistant cable.", ["unsplash-qhqFVkrArIA.jpg"], "Behnam Norouzi"],
+  ["Planar Open Back Headphones", "Headphones", 34999, "Planar magnetic open-back headphones with wooden housings and metal grilles.", ["unsplash-80VLgM7z6yw.jpg", "unsplash-POSEpGFATJ0.jpg"], "Blaz Erzetic", "Pro In Ear Monitors"],
+  ["Open Back Studio Headphones", "Headphones", 29999, "Open-back studio headphones with a suspension headband and metal grilles, built for long mixing sessions.", ["unsplash-FVO8Brah-yM.jpg"], "Blaz Erzetic", "Gaming Headset With Mic"],
+  ["Everyday Wireless Headphones", "Headphones", 5999, "Comfortable wireless headphones in sand and grey, for work calls, music and everything in between.", ["unsplash-L0NApha-j0w.jpg"], "Suleman Serwar"],
+  ["Over Ear Headphones Forest Green", "Headphones", 21999, "Over-ear headphones with a knit mesh headband and aluminium cups in deep forest green.", ["unsplash-uNC9-RgzjTA.jpg"], "Sam Grozyan", "Foldable Headphones Black"],
+  ["Mini Smart Speaker Midnight", "Speakers", 8999, "Round smart speaker in midnight mesh with a glowing touch top.", ["unsplash-EZL-sB9tFfI.jpg"], "Robert Stump", "Noise Cancelling Headphones Matte Black"],
+  ["Headphone Stand With Oak Base", "Accessories", 2999, "Black metal headphone stand on a solid oak base.", ["unsplash-gmD-3m5caxM.jpg"], "Blaz Erzetic", "Walnut Headphone Stand"],
+  ["Curved Headphone Stand Black", "Accessories", 1999, "Curved black stand that holds headphones by the headband and keeps the desk clear.", ["unsplash-E1n-5Emx38M.jpg"], "Mathew Schwartz", "Oak Headphone Stand"],
+  ["Marbled Bluetooth Speaker Lime", "Speakers", 5999, "Hand-marbled portable speaker in lime and teal, so no two are alike.", ["unsplash-xrXQ9dizarg.jpg", "unsplash-b9-r9L52UVI.jpg"], "gomi", "Metal Headphone Stand Black"],
 ];
 
 // The landing page shows one active carousel and slides through its images; its heading and
-// subHeading scroll across the page. Banners were made in 2026 from the product photos.
+// subHeading scroll across the page. Banners are made from the catalogue's own photos
+// (G:/tmp/ss-img/final via the banner script); an upgrade resets the seeded banner's images.
 const BANNERS = [
   [
     "Sound that goes everywhere",
     "Headphones, earbuds and speakers for every day",
-    ["banner-headphones.jpg", "banner-speaker.jpg", "banner-earbuds.jpg"],
+    ["banner-headphones.jpg", "banner-speaker.jpg", "banner-smart-speaker.jpg"],
   ],
 ];
 
 async function seedDemo() {
-  if ((await Product.estimatedDocumentCount()) > 0) return { seeded: false };
+  const meta = mongoose.connection.collection("meta");
+  const stored = await meta.findOne({ _id: "catalogue" });
+  if (stored && stored.version >= CATALOGUE_VERSION) return { catalogue: stored.version };
+
   const ids = {};
   for (const c of CATEGORIES) {
     const doc = await Category.findOneAndUpdate(
@@ -82,21 +87,29 @@ async function seedDemo() {
     );
     ids[c.name] = doc._id;
   }
-  for (const [title, category, price, description, images] of PRODUCTS) {
-    await Product.updateOne(
-      { title },
-      { $setOnInsert: { title, category: ids[category], price, description, images, status: "active", view: "unblocked", stock: 25 } },
-      { upsert: true }
-    );
+  let updated = 0;
+  let created = 0;
+  for (const [title, category, price, description, images, credit, was] of PRODUCTS) {
+    const fields = { title, category: ids[category], price, description, images, photoCredit: `${credit} on Unsplash` };
+    // trusted(): sanitizeFilter would otherwise turn the $in into a literal match.
+    const existing = await Product.findOne({ title: mongoose.trusted({ $in: [title, was || title] }) });
+    if (existing) {
+      await Product.updateOne({ _id: existing._id }, { $set: fields });
+      updated++;
+    } else {
+      await Product.create({ ...fields, status: "active", view: "unblocked", stock: 25 });
+      created++;
+    }
   }
   for (const [heading, subHeading, images] of BANNERS) {
     await Carousel.updateOne(
       { heading },
-      { $setOnInsert: { heading, subHeading, images, carouselstatus: "active" } },
+      { $set: { subHeading, images }, $setOnInsert: { carouselstatus: "active" } },
       { upsert: true }
     );
   }
-  return { seeded: true, products: PRODUCTS.length };
+  await meta.updateOne({ _id: "catalogue" }, { $set: { version: CATALOGUE_VERSION, at: new Date() } }, { upsert: true });
+  return { catalogue: CATALOGUE_VERSION, updated, created };
 }
 
 async function ensureAdmin() {
@@ -114,11 +127,10 @@ async function ensureAdmin() {
   return { admin: existing ? "password updated" : "created" };
 }
 
-module.exports = { seedDemo, ensureAdmin, PRODUCTS, CATEGORIES, BANNERS };
+module.exports = { seedDemo, ensureAdmin, PRODUCTS, CATEGORIES, BANNERS, CATALOGUE_VERSION };
 
 if (require.main === module) {
   require("dotenv").config();
-  const mongoose = require("mongoose");
   mongoose.set("sanitizeFilter", true);
   mongoose
     .connect(process.env.DB_URI)
