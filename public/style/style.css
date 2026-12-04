@@ -2049,6 +2049,17 @@ body.site {
 body.site > .site-footer {
   margin-top: auto;
 }
+/* The product list (Filters sidebar) has the footer INSIDE .my-container, so that column fills
+   the window and pushes its own footer down when a filter finds few or no products. Only there:
+   on the always-tall product page, flex would stop margins merging and add 48px of space. */
+body.site > .my-container.fill-window {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+body.site > .my-container.fill-window > .site-footer {
+  margin-top: auto;
+}
 
 /* SweetAlert2: dark text on the brand yellow (white on #c9bc43 is ~2:1, unreadable). */
 .swal2-popup .swal2-styled.swal2-confirm { color: #212529; }

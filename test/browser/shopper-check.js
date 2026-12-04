@@ -154,6 +154,17 @@ const step = async (name, fn) => { try { const [p, d] = await fn(); ok(name, p, 
     const fav = await p.$eval('a[href="/wishlist"] .badge', (b) => b.textContent.trim());
     return [/Order Success/i.test(await p.title()) && fav === "1", `page "${await p.title()}", Fav ${fav} (wishlist has 1)`];
   });
+  await step("footer at the window bottom when a price filter finds nothing", async () => {
+    const out = [];
+    for (const w of [390, 1366]) {
+      await p.setViewportSize({ width: w, height: 900 });
+      await p.goto(`${B}/products/sortby/priceRange?sortBy=high-to-low&minPrice=34000&maxPrice=`);
+      out.push(await p.evaluate(() => ({ empty: /No products available/.test(document.body.innerText), bottom: Math.round(document.querySelector(".site-footer").getBoundingClientRect().bottom), vh: innerHeight })));
+    }
+    await p.setViewportSize({ width: 1280, height: 850 });
+    // never floating above the window's bottom edge (a taller page just puts it further down)
+    return [out.every((o) => o.empty && o.bottom >= o.vh), out.map((o) => `footer ends ${o.bottom}px, window ${o.vh}px`).join("; ")];
+  });
 
   // ---- admin: delete link with an apostrophe in the name ----
   const a = await newPage();
