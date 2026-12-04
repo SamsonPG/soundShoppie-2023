@@ -1,53 +1,37 @@
-// sw.js (Service Worker)
+// sw.js (Service Worker): keeps the landing page available offline.
+//
+// Network first: the landing page always comes from the server when online, and the saved copy is
+// only a fallback for offline. (The old version served its saved copy forever, so returning
+// visitors kept seeing the catalogue from their first visit.) Renaming the cache deletes old copies.
+const landingPageCacheVersion = "v3";
 
-// Cache version for the landing page
-const landingPageCacheVersion = "v2";
-
-// Cache static assets during installation for the landing page
 self.addEventListener("install", function (event) {
-  event.waitUntil(
-    caches.open(landingPageCacheVersion).then(function (cache) {
-      return cache.addAll([
-        "/", // Add the URL of your index.html file (landing page)
-        // Add other URLs of static assets used in your landing page (e.g., images, CSS, etc.)
-      ]);
-    })
-  );
+  self.skipWaiting(); // replace the old cache-forever worker on the next page load
+  event.waitUntil(caches.open(landingPageCacheVersion).then((cache) => cache.add("/")));
 });
 
-// Handle cache activation and removal of old caches
 self.addEventListener("activate", function (event) {
   event.waitUntil(
-    caches.keys().then(function (cacheNames) {
-      return Promise.all(
-        cacheNames.map(function (cacheName) {
-          if (cacheName !== landingPageCacheVersion) {
-            return caches.delete(cacheName);
-          }
-        })
-      );
-    })
+    caches
+      .keys()
+      .then((names) => Promise.all(names.filter((n) => n !== landingPageCacheVersion).map((n) => caches.delete(n))))
+      .then(() => self.clients.claim())
   );
 });
 
-// Serve cached landing page or fetch from the network for the landing page
 self.addEventListener("fetch", function (event) {
-  const requestUrl = new URL(event.request.url);
-
-  // Check if the request is for the landing page
-  if (requestUrl.pathname === "/") {
-    event.respondWith(
-      caches.open(landingPageCacheVersion).then(function (cache) {
-        return cache.match(event.request).then(function (response) {
-          const fetchPromise = fetch(event.request);
-
-          // Return the cached response if available, or fetch from network and cache the response
-          return response || fetchPromise;
-        });
+  const url = new URL(event.request.url);
+  // Everything else (cart, payments, products, assets) goes to the network as normal.
+  if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname !== "/") return;
+  event.respondWith(
+    fetch(event.request)
+      .then((response) => {
+        if (response.ok && !response.redirected) {
+          const copy = response.clone();
+          caches.open(landingPageCacheVersion).then((cache) => cache.put(event.request, copy));
+        }
+        return response;
       })
-    );
-  } else {
-    // For other requests (e.g., cart, increment/decrements, payments), bypass the cache and fetch from the network directly
-    event.respondWith(fetch(event.request));
-  }
+      .catch(() => caches.match(event.request))
+  );
 });
