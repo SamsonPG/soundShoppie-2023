@@ -1770,3 +1770,244 @@ button.switch-month:hover {
     display: none;
   }
 }
+
+/* Product page thumbnails are buttons; the shown photo is outlined */
+.thumb-btn {
+  border: 0;
+  padding: 0;
+  background: none;
+  line-height: 0;
+}
+.thumb-btn img {
+  object-fit: contain;
+}
+.thumbnail_images ul li:has(.thumb-btn.active) {
+  border-color: #c9bc43;
+}
+.thumbnail_images ul {
+  flex-wrap: wrap;
+  padding-left: 0;
+}
+
+/* Product grids below desktop: cards share the row (2 on phones, 3 on tablets)
+   instead of one fixed 250px card per line. #home-products #home-products .card-deck.d-flex beats Bootstrap's d-flex !important. */
+@media (max-width: 991.98px) {
+  #home-products .card-deck.d-flex,
+  .product-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    width: 100%; /* the products page puts the grid in a centring flex box, which would shrink it */
+    margin: 0;
+  }
+  #home-products .card-deck.d-flex .product-card,
+  .product-grid .product-card {
+    min-width: 0;
+    max-width: none;
+    width: auto;
+    margin: 0 !important;
+    padding-bottom: 12px;
+  }
+  #home-products .card-deck.d-flex .product-card .image-container,
+  .product-grid .product-card .image-container {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+  }
+  #home-products .card-deck.d-flex .product-card .card-img-top,
+  .product-grid .product-card .card-img-top {
+    height: 100%;
+  }
+  .product-card:hover {
+    transform: none;
+  }
+}
+@media (max-width: 575.98px) {
+  #home-products .card-deck.d-flex,
+  .product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  #home-products .card-deck.d-flex .product-card,
+  .product-grid .product-card {
+    border-radius: 14px;
+  }
+  .product-card .card-body {
+    padding: 8px;
+  }
+  .product-card .card-title {
+    font-size: 0.875rem;
+  }
+  .product-card .card-price {
+    font-size: 1rem;
+  }
+  .product-card .card-details-btn {
+    width: 100%;
+    padding: 8px 6px;
+    font-size: 0.8125rem;
+  }
+}
+
+/* Product page on phones: four thumbnails per row, buttons share the row without wrapping */
+.product-page .buttons .card-details-btn {
+  flex: 1;
+  white-space: nowrap;
+}
+@media (max-width: 575.98px) {
+  .thumbnail_images ul li {
+    margin: 3px;
+    padding: 4px;
+  }
+  .thumb-btn img {
+    width: 56px;
+    height: 56px;
+  }
+}
+
+/* Wishlist on phones: each row becomes a compact item (photo | name, price, buttons; delete in the corner) */
+@media (max-width: 575.98px) {
+  .admin-tables-wishlist {
+    padding: 16px;
+  }
+  .admin-tables-wishlist thead {
+    display: none;
+  }
+  .admin-tables-wishlist table,
+  .admin-tables-wishlist tbody {
+    display: block;
+  }
+  .admin-tables-wishlist table tbody tr.wishlist-item {
+    position: relative;
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    height: auto;
+    padding: 12px 0;
+    border-bottom: 1px solid #dee2e6;
+  }
+  .admin-tables-wishlist table tbody tr.wishlist-item td {
+    display: block;
+    border: 0;
+    padding: 0;
+    text-align: left !important;
+  }
+  .admin-tables-wishlist .wishlist-item img,
+  .admin-tables-wishlist table tbody tr td .image-container {
+    width: 88px;
+    height: 88px;
+  }
+  .admin-tables-wishlist .wishlist-item .mt-5 {
+    margin-top: 0 !important;
+    padding-right: 40px;
+  }
+  .admin-tables-wishlist .wishlist-item .mt-5 br {
+    display: none;
+  }
+  .admin-tables-wishlist .wishlist-item .buttons .container {
+    display: flex;
+    gap: 6px;
+    padding: 0;
+  }
+  .admin-tables-wishlist .card-details-btn-wishlist {
+    flex: 1;
+    width: auto;
+    margin: 0 !important;
+    padding: 6px 8px;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+  .admin-tables-wishlist table tbody tr.wishlist-item td:last-child {
+    position: absolute;
+    top: 12px;
+    right: 0;
+  }
+}
+
+/* Cart on phones: each line becomes a compact item (photo | name, price, quantity, total; delete in
+   the corner) instead of a six-column table whose price/quantity columns were cut off. */
+@media (max-width: 575.98px) {
+  .cart-items.admin-tables {
+    padding: 16px;
+  }
+  .cart-items thead,
+  .cart-items .dataTables_length,
+  .cart-items .dataTables_filter,
+  .cart-items .dataTables_info,
+  .cart-items .dataTables_paginate {
+    display: none;
+  }
+  .cart-items table,
+  .cart-items tbody {
+    display: block;
+  }
+  .cart-items table tbody tr.cart-item {
+    position: relative;
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    grid-template-areas: "img title" "img price" "img qty" "img total";
+    column-gap: 12px;
+    row-gap: 4px;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid #dee2e6;
+  }
+  .cart-items tr.cart-item td {
+    display: block;
+    border: 0;
+    padding: 0 !important;
+    text-align: left !important;
+  }
+  .cart-items tr.cart-item td:nth-child(1) { grid-area: img; }
+  .cart-items tr.cart-item td:nth-child(2) { grid-area: title; padding-right: 64px !important; }
+  .cart-items tr.cart-item td:nth-child(3) { grid-area: price; }
+  .cart-items tr.cart-item td:nth-child(4) { grid-area: qty; }
+  .cart-items tr.cart-item td:nth-child(5) { grid-area: total; font-weight: bold; }
+  .cart-items tr.cart-item td:nth-child(6) {
+    position: absolute;
+    top: 12px;
+    right: 0;
+  }
+  .cart-items tr.cart-item td p,
+  .cart-items tr.cart-item td del {
+    display: inline;
+    margin: 0 6px 0 0;
+  }
+  .cart-items .item-price::before,
+  .cart-items .item-total::before {
+    color: #6c757d;
+    font-weight: normal;
+  }
+  .cart-items .item-price::before { content: "Price "; }
+  .cart-items .item-total::before { content: "Total "; }
+  .cart-items .item-image img {
+    width: 88px;
+    height: 88px;
+    object-fit: contain;
+  }
+}
+
+/* Products page, small laptops: the filter sidebar leaves room for three fluid cards, not two fixed ones */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .product-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    width: 100%;
+    margin: 0;
+  }
+  .product-grid .product-card {
+    min-width: 0;
+    max-width: none;
+    width: auto;
+    margin: 0 !important;
+  }
+  .product-grid .product-card .image-container {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+  }
+  .product-grid .product-card .card-img-top {
+    height: 100%;
+  }
+}

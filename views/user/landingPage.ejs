@@ -106,7 +106,7 @@
 <section id="welcometoSoundShoppie">
   <div class="mt-5 pt-5"></div>
   <h1
-    class="text-center fw-bold m-5"
+    class="text-center fw-bold my-5 mx-3 mx-sm-5"
     style="font-family: 'Open Sans', sans-serif; font-weight: 800"
   >
     <span>Welcome to soundShoppie</span>
@@ -150,7 +150,7 @@
     </div>
   </div>
 </section>
-<section>
+<section id="home-products">
   <div class="container">
     <!-- Start of Card Deck Layout -->
     <div class="card-deck d-flex justify-content-center align-items-center">
@@ -162,7 +162,7 @@
   </div>
 </section>
 <section>
-  <nav aria-label="Page navigation example">
+  <nav id="home-pager" aria-label="Product pages">
     <ul class="pagination justify-content-center mt-5">
       <li
         class="page-item <% if (page === 1 || totalPages === 1) { %>disabled<% } %>"
@@ -171,7 +171,7 @@
       </li>
       <% for (let i = 1; i <= totalPages; i++) { %>
       <li class="page-item <% if (page === i) { %>active<% } %>">
-        <a class="page-link" href="?page=<%= i %>"><%= i %></a>
+        <a class="page-link" href="?page=<%= i %>"<% if (page === i) { %> aria-current="page"<% } %>><%= i %></a>
       </li>
       <% } %>
       <li
@@ -181,6 +181,7 @@
       </li>
     </ul>
   </nav>
+  <script src="/public/script/home-pager.js" defer></script>
 
   <script>
     $(document).ready(function () {

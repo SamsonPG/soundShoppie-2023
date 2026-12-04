@@ -12,6 +12,7 @@ const renderWishlistPage = async (req, res) => {
     let wishlist = await Wishlist.findOne({ user: userId }).populate({
       path: "products.product",
       options: { strictPopulate: false },
+      populate: { path: "category" }, // the price shown uses the category offer too
     });
     if (!wishlist) {
       wishlist = { products: [] }; // Create a temporary cart object if no cart is found

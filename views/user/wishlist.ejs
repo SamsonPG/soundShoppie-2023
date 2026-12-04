@@ -101,7 +101,8 @@
                   <%= item.product.title || "Product Not Found" %>
                 </h6>
                 <br />
-                <p class="item-price">₹<%= item.product.price || "NaN" %></p>
+                <% const wishPrice = finalPrice(item.product); %>
+                <p class="item-price product-price">₹<%= wishPrice.toLocaleString("en-IN") %><% if (wishPrice < item.product.price) { %> <del>₹<%= item.product.price.toLocaleString("en-IN") %></del><% } %></p>
               </div>
               <div class="buttons">
                 <% if (item.product.stock > 0) { %> <% if (locals.user) { %>
@@ -142,6 +143,7 @@
               <button
                 class="delete-btn btn btn-sm btn-danger"
                 data-index="<%= index %>"
+                aria-label="Remove <%= item.product.title %> from wishlist"
               >
                 <i class="fas fa-trash fa-lg mx-1"></i>
               </button>

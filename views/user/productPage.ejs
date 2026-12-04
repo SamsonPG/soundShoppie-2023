@@ -148,6 +148,7 @@ id="sidebar"
               src="/uploads/product/<%= product.images && product.images.length > 0 ? product.images[0] : 'default-product.jpg' %>"
                 id="main_product_image"
                 width="350"
+                alt="<%= product.title %>"
               />
               <div class="magnify-lens"></div>
             </div>
@@ -155,14 +156,12 @@ id="sidebar"
             
             <div class="thumbnail_images">
               <ul id="thumbnail">
-                <% if (product.images && product.images.length > 0) { %>
+                <% if (product.images && product.images.length > 1) { %>
                   <% product.images.forEach((image, index) => { %>
                     <li>
-                      <img
-                        onclick="changeImage(this)"
-                        src="/uploads/product/<%= image %>"
-                        width="70"
-                      />
+                      <button type="button" class="thumb-btn<%= index === 0 ? ' active' : '' %>" onclick="changeImage(this.querySelector('img'))" aria-label="Show photo <%= index + 1 %> of <%= product.images.length %>">
+                        <img src="/uploads/product/<%= image %>" width="70" height="70" alt="" loading="lazy" />
+                      </button>
                     </li>
                   <% }); %>
                 <% } %>
@@ -353,8 +352,10 @@ crossorigin="anonymous"
         // Update the main image
         mainImage.attr("src", selectedImageSrc);
     
-        // Update the original preview image
-        originalPreview.attr("src", selectedImageSrc).css("display", "block");
+        // Keep the zoom preview in step (it shows only while zoomed)
+        originalPreview.attr("src", selectedImageSrc);
+        $("#thumbnail .thumb-btn").removeClass("active");
+        selectedImage.closest(".thumb-btn").addClass("active");
       }
     
       $(document).ready(function () {
@@ -381,9 +382,10 @@ crossorigin="anonymous"
               borderRadius: "5px",
               boxShadow: "0 0 5px rgba(0, 0, 0, 0.5)",
               objectFit: "cover",
-              display: "block",
+              display: "none",
             })
             .appendTo(container);
+          originalPreview = originalImage; // created above; show/hide below need this one
     
           // Reset zoom
           function resetZoom() {

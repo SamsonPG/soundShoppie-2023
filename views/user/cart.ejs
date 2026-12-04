@@ -65,7 +65,7 @@
                 <td class="text-center">
                   <% if (item.finalprice > 0){%>
                   <p class="item-price">₹<%= item.finalprice || "NaN" %></p>  
-                   <del>₹<%= item.product.price || "NaN" %></del>
+                   <% if (item.finalprice < item.product.price) { %><del>₹<%= item.product.price || "NaN" %></del><% } %>
                    <%} else {%> <p class="item-price">₹<%= item.product.price || "NaN" %></p>  <%}%>
                 </td>
                 <td class="text-center">
@@ -92,8 +92,8 @@
                   <% if (item.finalprice > 0){%>
                     <p class="item-total">₹<%= (item.finalprice && item.quantity) ?
                       item.finalprice * item.quantity : "NaN" %></p>  
-                     <del>₹<%= (item.product.price && item.quantity) ?
-                      item.product.price * item.quantity : "NaN" %></del>
+                     <% if (item.finalprice < item.product.price) { %><del>₹<%= (item.product.price && item.quantity) ?
+                      item.product.price * item.quantity : "NaN" %></del><% } %>
                      <%} else {%> 
                       <p class="item-total">   ₹<%= (item.product.price && item.quantity) ?
                       item.product.price * item.quantity : "NaN" %></p>  

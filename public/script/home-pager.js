@@ -1,0 +1,35 @@
+// Home page product pages: swap only the product grid and the pager instead of reloading,
+// so the page doesn't jump back to the top. Without JS the links still work as normal pages.
+(function () {
+  if (!document.getElementById("home-pager") || !window.fetch || !window.DOMParser) return;
+
+  async function show(url, push) {
+    const grid = document.getElementById("home-products");
+    grid.setAttribute("aria-busy", "true");
+    try {
+      const res = await fetch(url, { credentials: "same-origin" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+      const nextGrid = doc.getElementById("home-products");
+      const nextPager = doc.getElementById("home-pager");
+      if (!nextGrid || !nextPager) throw new Error("unexpected page");
+      grid.replaceWith(nextGrid);
+      document.getElementById("home-pager").replaceWith(nextPager);
+      if (push) history.pushState({ homePager: true }, "", url);
+      // If the grid's start scrolled out of view (long grids on phones), bring it back gently.
+      const top = nextGrid.getBoundingClientRect().top;
+      if (top < 0) window.scrollBy({ top: top - 80, behavior: "smooth" });
+    } catch (e) {
+      location.href = url; // anything unexpected: a normal page load
+    }
+  }
+
+  document.addEventListener("click", (e) => {
+    const link = e.target.closest("#home-pager a.page-link");
+    if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (!link.closest(".disabled, .active")) show(link.href, true);
+  });
+  // Back/forward: show the products for whatever page the address bar now says.
+  window.addEventListener("popstate", () => show(location.href, false));
+})();
