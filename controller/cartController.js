@@ -11,6 +11,8 @@ const { calculateTotal } = require("../public/script/helper");
 const Wallet = require("../models/wallet");
 const Coupons = require("../models/coupon");
 const { finalPrice } = require("../utils/price");
+/** Most of one product a single cart may hold: stops one shopper reserving the whole stock. */
+const MAX_PER_ITEM = 5;
 class CartItem {
   constructor(product, quantity) {
     this.product = product;
@@ -24,10 +26,8 @@ const renderCartPage = async (req, res) => {
     const user = await User.findById(userId);
     const userName = user.name;
     // Check if the user has a wallet
-    let wallet = await Wallet.findOne({
-      owner: userId,
-      userName: userName,
-    });
+    // By owner only: looking it up by name too made a new, empty wallet after a rename.
+    let wallet = await Wallet.findOne({ owner: userId });
     if (!wallet) {
       wallet = await Wallet.create({
         owner: userId,
@@ -85,7 +85,8 @@ const renderCartPage = async (req, res) => {
     let deductedTotalAmount = totalAmount - walletAmount; // Calculate the new deducted total amount
 
     if (couponCode) {
-      const couponDiscount = cart.coupon ? cart.coupon.discount : 0.0;
+      // Same cap as checkoutTotals: a coupon covers at most half the order.
+      const couponDiscount = Math.min(cart.coupon ? cart.coupon.discount : 0.0, totalAmount / 2);
       totalAmount -= couponDiscount;
       deductedTotalAmount = totalAmount - walletAmount;
     }
@@ -114,12 +115,14 @@ const couponsforCart = async (userId, totalAmount) => {
   try {
     const currentDate = new Date();
 
-    // Retrieve active coupons with discount <= totalAmount/2
+    // Retrieve active coupons with discount <= totalAmount/2. trusted(): the app-wide
+    // sanitizeFilter turns code-written $-operators into literal matches, which made this
+    // query fail and took the whole cart page down with it.
     const coupons = await Coupons.find({
       status: "active",
-      discount: { $lte: (totalAmount / 2).toString() },
-      startingDate: { $lte: currentDate },
-      expiryDate: { $gte: currentDate },
+      discount: mongoose.trusted({ $lte: totalAmount / 2 }),
+      startingDate: mongoose.trusted({ $lte: currentDate }),
+      expiryDate: mongoose.trusted({ $gte: currentDate }),
     });
 
     // Get the user to access the coupon field
@@ -191,7 +194,7 @@ const applyCoupon = async (req, res) => {
 
     if (!validCoupon) {
       // Coupon code is not valid for the user's cart
-      return res.redirect("/cart?message=Coupon%20already%20applied"); // Redirect to cart with an error message as query parameter
+      return res.redirect("/cart?message=This%20coupon%20isn't%20valid%20for%20this%20cart"); // Redirect to cart with an error message as query parameter
     }
 
     // Update the user's coupon field
@@ -213,6 +216,11 @@ const applyCoupon = async (req, res) => {
 
 const calculateFinalPrice = (product) => finalPrice(product);
 
+/** Takes one unit from stock if there is one; false when sold out. Atomic, so no overselling. */
+const takeOne = async (productId) =>
+  (await Product.updateOne({ _id: productId, stock: mongoose.trusted({ $gte: 1 }) }, { $inc: { stock: -1 } }))
+    .modifiedCount === 1;
+
 const addToCart = async (req, res) => {
   try {
     const userId = req.session.user._id;
@@ -223,13 +231,8 @@ const addToCart = async (req, res) => {
       "category"
     );
 
-    if (!product) {
+    if (!product || product.view !== "unblocked") {
       throw new Error("Product not found");
-    }
-
-    // Check if the product is out of stock
-    if (product.stock === 0) {
-      throw new Error("Product is out of stock");
     }
 
     let cart = await Cart.findOne({ user: userId });
@@ -247,6 +250,13 @@ const addToCart = async (req, res) => {
     const existingProduct = cart.products.find(
       (p) => p.product.toString() === productId
     );
+    if (existingProduct && existingProduct.quantity >= MAX_PER_ITEM) {
+      return res.redirect(`/cart?message=Up%20to%20${MAX_PER_ITEM}%20of%20each%20product%20per%20order`);
+    }
+    // Take one from stock in a single step, so two clicks at once can't oversell.
+    if (!(await takeOne(productId))) {
+      return res.redirect("/cart?message=Sorry%2C%20that%20product%20is%20out%20of%20stock");
+    }
 
     if (existingProduct) {
       // If the product already exists, increase its quantity by 1
@@ -272,12 +282,7 @@ const addToCart = async (req, res) => {
       }
     }
     cart.totalAmount = totalAmount;
-
-    // Decrement the product's stock count
-    product.stock -= 1;
-
-    // Save the updated cart and product
-    await Promise.all([cart.save(), product.save()]);
+    await cart.save();
 
     res.redirect("/cart");
   } catch (error) {
@@ -302,10 +307,8 @@ const incrementCartItem = async (req, res) => {
       return res.redirect("/cart");
     }
 
-    const product = await Product.findOne({ _id: cartItem.product });
-    if (product.stock > 0) {
+    if (cartItem.quantity < MAX_PER_ITEM && (await takeOne(cartItem.product))) {
       cartItem.quantity += 1;
-      product.stock -= 1;
     }
 
     // Calculate the new total amount
@@ -317,9 +320,7 @@ const incrementCartItem = async (req, res) => {
       totalAmount += price * item.quantity;
     }
     cart.totalAmount = totalAmount;
-
-    // Save the updated cart and product
-    await Promise.all([cart.save(), product.save()]);
+    await cart.save();
 
     res.redirect("/cart");
   } catch (error) {
@@ -342,9 +343,8 @@ const decrementCartItem = async (req, res) => {
       return res.redirect("/cart");
     }
 
-    const product = await Product.findOne({ _id: cartItem.product });
+    await Product.updateOne({ _id: cartItem.product }, { $inc: { stock: 1 } });
     cartItem.quantity -= 1;
-    product.stock += 1;
     if (cartItem.quantity === 0) {
       // Remove the item from the cart if quantity becomes 0
       cart.products.pull({ _id: itemId });
@@ -359,9 +359,7 @@ const decrementCartItem = async (req, res) => {
       totalAmount += price * item.quantity;
     }
     cart.totalAmount = totalAmount;
-
-    // Save the updated cart and product
-    await Promise.all([cart.save(), product.save()]);
+    await cart.save();
 
     res.redirect("/cart");
   } catch (error) {
@@ -384,8 +382,7 @@ const deleteCartItem = async (req, res) => {
       return res.redirect("/cart");
     }
 
-    const product = await Product.findOne({ _id: cartItem.product });
-    product.stock += cartItem.quantity;
+    await Product.updateOne({ _id: cartItem.product }, { $inc: { stock: cartItem.quantity } });
 
     cart.products.pull({ _id: itemId });
 
@@ -394,13 +391,12 @@ const deleteCartItem = async (req, res) => {
     for (const item of cart.products) {
       const itemProduct = await Product.findOne({ _id: item.product });
 
-      // const price = item.finalprice > 0 ? item.finalprice : itemProduct.price;
-      totalAmount += itemProduct.price * item.quantity;
+      // The discounted price, like every other cart total (this one used the list price).
+      const price = item.finalprice > 0 ? item.finalprice : itemProduct.price;
+      totalAmount += price * item.quantity;
     }
     cart.totalAmount = totalAmount;
-
-    // Save the updated cart and product
-    await Promise.all([cart.save(), product.save()]);
+    await cart.save();
 
     res.redirect("/cart");
   } catch (error) {

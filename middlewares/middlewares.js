@@ -8,6 +8,22 @@ const userRouter = express.Router();
 const session = require("express-session");
 const mongoose = require("mongoose");
 
+/** The user as kept in the session: everything the pages use, never the password hash. */
+const sessionUser = (user) => {
+  const { password, ...rest } = typeof user.toObject === "function" ? user.toObject() : user;
+  return rest;
+};
+
+/** Signs a user in on a fresh session id (no reuse of a session id set before sign-in). */
+const startUserSession = (req, user) =>
+  new Promise((resolve, reject) =>
+    req.session.regenerate((error) => {
+      if (error) return reject(error);
+      req.session.user = sessionUser(user);
+      resolve();
+    })
+  );
+
 // Middleware to refresh session data
 const refreshUserSession = async (req, res, next) => {
   try {
@@ -22,9 +38,11 @@ const refreshUserSession = async (req, res, next) => {
           return res.redirect("/userlogout"); // Redirect to the logout screen
         } else {
           // Update the session user object with the latest data from the database
-          user.isLoggedIn = true;
-          await user.save();
-          req.session.user = user;
+          if (!user.isLoggedIn) {
+            user.isLoggedIn = true; // (was a database write on every page view)
+            await user.save();
+          }
+          req.session.user = sessionUser(user);
         }
       } else {
         // User not found, clear the session
@@ -56,6 +74,8 @@ const adminLoginVerify = (req, res, next) => {
 };
 
 module.exports = {
+  sessionUser,
+  startUserSession,
   refreshUserSession,
   userLoginVerify,
   adminLoginVerify,

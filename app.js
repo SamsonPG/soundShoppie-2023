@@ -23,6 +23,16 @@ const User = require("./models/users");
 const {
   clearCartAndMoveToWishlist,
 } = require("./controller/clearCartController");
+// Basic browser protections on every response: no framing by other sites (clickjacking), no
+// MIME sniffing, and no full URLs leaked in the Referer header to other sites.
+app.use((req, res, next) => {
+  res.set({
+    "X-Frame-Options": "SAMEORIGIN",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+  });
+  next();
+});
 // Only the two root files the browser needs. This used to be express.static(__dirname),
 // which served the whole project — source code and the .env secrets file included.
 app.get("/sw.js", (req, res) => res.sendFile(path.join(__dirname, "sw.js")));
@@ -51,6 +61,7 @@ app.locals.getCategoryName = async (categoryId) => {
 app.use(nocache());
 app.use(express.json());
 app.set("view engine", "ejs");
+app.set("views", path.join(__dirname, "views")); // independent of the folder it is started from
 // Shown on every page: this is a portfolio demo, not a real shop.
 app.locals.demoMode = process.env.DEMO_MODE !== "false";
 app.locals.finalPrice = require("./utils/price").finalPrice;

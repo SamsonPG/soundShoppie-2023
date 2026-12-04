@@ -11,6 +11,7 @@ const { calculateTotal } = require("../public/script/helper");
 const cartController = require("../controller/cartController");
 const Order = require("../models/order");
 const { checkoutTotals } = require("./checkoutTotals");
+const { settleClosedOrders, dropAbandonedPayments } = require("./orderSettlement");
 const Wallet = require("../models/wallet");
 const { finalPrice } = require("../utils/price");
 
@@ -69,7 +70,8 @@ const renderCheckOutPage = async (req, res) => {
 
     const newWalletBalance = wallet.balance - walletAmount;
 
-    const couponDiscount = cart.coupon ? cart.coupon.discount : 0.0;
+    // Same cap as checkoutTotals: a coupon covers at most half the order.
+    const couponDiscount = Math.min(cart.coupon ? cart.coupon.discount : 0.0, totalAmount / 2);
     totalAmount -= couponDiscount;
 
     const deductedTotalAmount = totalAmount - walletAmount; // Calculate the new deducted total amount
@@ -102,16 +104,12 @@ const renderPlaceOrderPage = async (req, res, next) => {
   try {
     // Signed-in user only (routes/user.js ownAccount overwrites any userId in the form).
     const userId = req.session.user._id;
-    const selectedAddressIndex = req.body.selectedAddressIndex;
-    const selectedPaymentMethod = req.body.paymentMethod;
+    const selectedAddressIndex = Number(req.body.selectedAddressIndex);
     const paymentOption = req.body.paymentOption;
 
     // Find the user's cart
     const cart = await Cart.findOne({ user: userId });
-
-    if (!cart) {
-      throw new Error("Cart not found");
-    }
+    if (!cart || !cart.products.length) return res.redirect("/cart");
 
     const user = await User.findById(userId);
     if (!user) {
@@ -119,6 +117,7 @@ const renderPlaceOrderPage = async (req, res, next) => {
     }
     // Get the selected address from the user's addresses array
     const selectedAddress = user.addresses[selectedAddressIndex];
+    if (!selectedAddress) return res.redirect(`/user/checkOut/${userId}`);
     // Create an array to hold the products in the cart
     const cartProducts = [];
 
@@ -158,7 +157,9 @@ const renderPlaceOrderPage = async (req, res, next) => {
       address: selectedAddress,
       orderStatus: "Processing",
       reason: "",
-      paymentMethod: selectedPaymentMethod,
+      // This route is cash on delivery only; Razorpay and PayPal have their own routes that
+      // confirm payment. It used to save whatever method the form sent as already paid.
+      paymentMethod: "COD",
       paymentStatus: "success",
     });
 
@@ -206,6 +207,10 @@ const renderPlaceOrderPage = async (req, res, next) => {
 
 const renderAdminOrderTable = async (req, res, next) => {
   try {
+    // Drop abandoned online payments; restock + refund cancelled / returned orders once.
+    await dropAbandonedPayments();
+    await settleClosedOrders();
+
     // Fetch all orders from the database and populate the 'cart.products.product' field
     const orders = await Order.find().populate("cart.products.product");
 
@@ -213,26 +218,6 @@ const renderAdminOrderTable = async (req, res, next) => {
     const filteredOrders = orders.filter(
       (order) => order.paymentStatus !== "failed"
     );
-    // Find orders with paymentStatus "failed"
-    const failedOrders = orders.filter(
-      (order) => order.paymentStatus === "failed"
-    );
-
-    // Delete failed orders and increment product stock
-    for (const order of failedOrders) {
-      await deleteOrder(order._id);
-    }
-
-    // Check orderStatus "Cancel" or "Return Approved" and increment stock count
-    for (const order of orders) {
-      if (
-        (order.orderStatus === "Cancel" ||
-          order.orderStatus === "Return Approved") &&
-        order.backStockStatus === "notUploaded"
-      ) {
-        await stockUpdateReturnCancel(order._id);
-      }
-    }
 
     res.render("admin/orders_table", {
       title: "Admin Order Details",
@@ -252,167 +237,6 @@ const renderAdminOrderTable = async (req, res, next) => {
   } catch (error) {
     res.redirect("/error"); // Redirect to an error page
   }
-};
-
-const deleteOrder = async (orderId) => {
-  try {
-    // Find the order by its ID and populate the 'cart.products.product' field
-    const order = await Order.findById(orderId).populate(
-      "cart.products.product"
-    );
-
-    if (!order) {
-      return;
-    }
-
-    // Check if the order has paymentStatus "failed"
-    if (order.paymentStatus !== "failed") {
-      return;
-    }
-
-    // Iterate over the products in the order and increment the stock
-    for (const cartItem of order.cart.products) {
-      const product = await Product.findById(cartItem.product);
-
-      if (!product) {
-        continue;
-      }
-
-      product.stock += cartItem.quantity;
-      await product.save();
-    }
-
-    // Delete the order
-    await Order.findByIdAndRemove(orderId);
-  } catch (error) {}
-};
-
-const stockUpdateReturnCancel = async (orderId) => {
-  try {
-    const order = await Order.findById(orderId).populate(
-      "cart.products.product"
-    );
-    if (!order) {
-      return;
-    }
-
-    if (
-      order.orderStatus !== "Cancel" &&
-      order.orderStatus !== "Return Approved"
-    ) {
-      return;
-    }
-
-    for (const cartItem of order.cart.products) {
-      const product = await Product.findById(cartItem.product);
-      if (!product) {
-        continue;
-      }
-      product.stock += cartItem.quantity;
-      await product.save();
-    }
-
-    order.backStockStatus = "uploaded";
-    await order.save();
-
-    let userWallet = await Wallet.findOne({
-      owner: order.user,
-      userName: order.userName,
-    });
-
-    if (!userWallet) {
-      userWallet = new Wallet({
-        owner: order.user,
-        userName: order.userName,
-        balance: 0,
-        transactions: [],
-      });
-    }
-
-    if (
-      order.cart.paymentOption === "withoutWallet" &&
-      order.paymentMethod !== "COD"
-    ) {
-      const totalAmount = order.cart.totalAmount;
-      userWallet.balance += totalAmount;
-
-      userWallet.transactions.push({
-        order: orderId,
-        walletUpdate: "walletCredited",
-      });
-    } else if (
-      order.paymentMethod === "COD" &&
-      order.orderStatus === "Return Approved" &&
-      order.cart.paymentOption === "withoutWallet"
-    ) {
-      const userWallet = await Wallet.findOne({ owner: order.user });
-
-      const totalAmount = order.cart.totalAmount;
-      userWallet.balance += totalAmount;
-      // Add the current order ID to the wallet's transactions
-      userWallet.transactions.push({
-        order: orderId,
-        walletUpdate: "walletCredited",
-      });
-
-      // Save the wallet
-      await userWallet.save();
-      return;
-    } else if (order.cart.paymentOption === "withWallet") {
-      const populatedUserWallet = await Wallet.populate(userWallet, {
-        path: "transactions.order",
-      });
-
-      const transactionIndex = populatedUserWallet.transactions.findIndex(
-        (transaction) => {
-          return (
-            transaction.order &&
-            transaction.order._id.toString() === orderId.toString() &&
-            transaction.walletUpdate === "walletNotCredited"
-          );
-        }
-      );
-
-      if (transactionIndex !== -1) {
-        const transaction = populatedUserWallet.transactions[transactionIndex];
-
-        if (
-          order.paymentMethod !== "COD" &&
-          (order.orderStatus === "Cancel" ||
-            order.orderStatus === "Return Approved")
-        ) {
-          const totalAmount = order.cart.totalAmount;
-          userWallet.balance += totalAmount;
-        } else if (
-          order.paymentMethod === "COD" &&
-          order.cart.paymentOption === "withWallet" &&
-          order.orderStatus !== "Return Approved"
-        ) {
-          const walletAmount = order.cart.walletAmount;
-          userWallet.balance += walletAmount;
-        } else if (
-          order.paymentMethod === "COD" &&
-          order.cart.paymentOption === "withWallet" &&
-          order.orderStatus === "Return Approved"
-        ) {
-          const totalAmount = order.cart.totalAmount;
-          userWallet.balance += totalAmount;
-        }
-
-        transaction.walletUpdate = "walletCredited";
-        populatedUserWallet.transactions[transactionIndex] = transaction;
-      } else {
-        populatedUserWallet.transactions.push({
-          order: orderId,
-          walletUpdate: "walletNotCredited",
-        });
-      }
-
-      await populatedUserWallet.save();
-    }
-
-    await userWallet.save();
-  } catch (error) {}
 };
 
 const renderSingleOrderPage = async (req, res, next) => {
@@ -620,12 +444,15 @@ const userEditOrder = async (req, res, next) => {
       throw new Error("Order not found");
     }
 
-    if (orderStatus === "Cancel") {
+    // Cancel only before shipping and only a paid order (unpaid online ones are dropped on
+    // their own); return only after delivery. Any status used to be accepted, so a delivered
+    // order could be "cancelled" for a refund while keeping the goods.
+    if (orderStatus === "Cancel" && ["Processing", "Delayed"].includes(order.orderStatus) && order.paymentStatus === "success") {
       order.orderStatus = orderStatus;
       await order.save();
 
       res.json({ success: true });
-    } else if (orderStatus === "Return" && returnReason) {
+    } else if (orderStatus === "Return" && returnReason && order.orderStatus === "Delivered") {
       order.orderStatus = orderStatus;
       order.reason = returnReason;
       await order.save();

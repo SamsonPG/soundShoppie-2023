@@ -110,9 +110,9 @@ test("checkout amounts come from the database, not the form", async (t) => {
   assert.equal(poor.walletAmount, 300);
   assert.equal(poor.newWalletBalance, 0);
 
-  // A coupon larger than the order never makes the total negative.
+  // A coupon larger than the order covers at most half of it (never free, never negative).
   const huge = await checkoutTotals("u1", { ...cart, coupon: { discount: 99999 } }, "withoutWallet");
-  assert.equal(huge.deductedTotalAmount, 0);
+  assert.equal(huge.deductedTotalAmount, 1025);
 });
 
 test("ownAccount: another user's id is refused, and a form userId is replaced", () => {

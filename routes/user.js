@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const userRouter = express.Router();
 const User = require("../models/users");
 const multer = require("multer");
@@ -34,26 +35,27 @@ const Carousel = require("../models/carousel");
 const {
   refreshUserSession,
   userLoginVerify,
+  startUserSession,
 } = require("../middlewares/middlewares");
+const { tooManyAttempts, recordFailure, recordSuccess } = require("../middlewares/loginLimiter");
 const paypalController = require("../controller/paypalController");
 
 // Apply the middleware to all routes
 userRouter.use(refreshUserSession);
 
-// Apply the refreshSession middleware to all routes except the "/admin" route
-userRouter.use((req, res, next) => {
-  if (req.path !== "/user") {
-    return next();
-  }
-  refreshSession(req, res, next);
-});
-
 userRouter.post("/login", async (req, res) => {
   try {
+    if (tooManyAttempts(req)) {
+      return res.status(429).render("user/login", {
+        title: "Login",
+        msg: "Too many wrong passwords. Please try again in 15 minutes.",
+      });
+    }
     const user = await User.findOne({ email: req.body.email });
 
-    if (!user || !(await bcrypt.compare(req.body.password, user.password))) {
+    if (!user || !(await bcrypt.compare(String(req.body.password || ""), user.password))) {
       // Invalid credentials or user not found
+      recordFailure(req);
       return res.render("user/login", {
         title: "Login",
         msg: "Invalid email or password",
@@ -68,10 +70,10 @@ userRouter.post("/login", async (req, res) => {
       });
     }
 
-    req.session.user = user;
-    // set the user object to the session
+    recordSuccess(req);
     user.isLoggedIn = true;
     await user.save();
+    await startUserSession(req, user); // fresh session id, no password hash in it
     res.redirect("/userHome"); // redirect to the user home page
   } catch (error) {
     res.render("user/login", { title: "Login", msg: "Wrong details" });
@@ -266,6 +268,12 @@ userRouter.post(
         // An active user exists, redirect to userHome
         return res.redirect("/userHome");
       }
+      if (!req.body.password || String(req.body.password).length < 8) {
+        return res.render("user/signup", {
+          title: "Sign Up",
+          msg: "Choose a password of at least 8 characters",
+        });
+      }
       const saltRounds = 10; // Number of salt rounds for bcrypt
 
       // Hash the password using bcrypt
@@ -301,8 +309,7 @@ userRouter.post(
       user.isLoggedIn = true;
       await user.save();
 
-      // await user.save();
-      req.session.user = user; // Create a user session
+      await startUserSession(req, user); // fresh session id, no password hash in it
 
       const page = 1; // Set the page value to 1 for the initial rendering
       const limit = 8; // Set the limit value as per your requirements
@@ -334,7 +341,9 @@ userRouter.post(
         cart: cart,
       });
     } catch (error) {
-      res.json({ msg: error.message, type: "danger" });
+      // Don't send internal error text to the browser.
+      console.error("Sign-up failed:", error.message);
+      res.render("user/signup", { title: "Sign Up", msg: "Could not create the account. Please try again." });
     }
   }
 );
@@ -574,7 +583,8 @@ userRouter.get(
       const order = await Order.findOne({
         user: userId,
         paymentStatus: "failed",
-        paymentMethod: { $in: ["Razorpay", "PayPal"] },
+        // trusted(): sanitizeFilter would turn this $in into a literal (never-matching) value.
+        paymentMethod: mongoose.trusted({ $in: ["Razorpay", "PayPal"] }),
       }).sort({ createdAt: -1 });
 
       if (order) {

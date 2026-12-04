@@ -42,6 +42,14 @@ const cartSchema = new mongoose.Schema({
     type: Date,
     default: Date.now,
   },
+  // Last change to the cart; the cart job releases carts left untouched (clearCartController).
+  updatedAt: {
+    type: Date,
+    default: Date.now,
+  },
+});
+cartSchema.pre("save", function () {
+  this.updatedAt = new Date();
 });
 
 module.exports = mongoose.model("Cart", cartSchema);

@@ -19,6 +19,7 @@ const Carousel = require("../models/carousel");
 const {
   refreshUserSession,
   userLoginVerify,
+  startUserSession,
 } = require("../middlewares/middlewares");
 
 require("dotenv").config();
@@ -74,7 +75,7 @@ const verifyOTP = async (req, res, next) => {
 
     if (verificationResult.status === "approved") {
       const user = await User.findOne({ mobile: req.body.mobile });
-      req.session.user = user; // Create a user session
+      await startUserSession(req, user); // fresh session id, no password hash in it
       user.isLoggedIn = true;
       await user.save();
       const page = 1; // Set the page value to 1 for the initial rendering
@@ -198,7 +199,7 @@ const verifyOTPSignup = async (req, res, next) => {
       user.isLoggedIn = true;
       await user.save();
 
-      req.session.user = user; // Create a user session
+      await startUserSession(req, user); // fresh session id, no password hash in it
 
       const page = 1; // Set the page value to 1 for the initial rendering
       const limit = 8; // Set the limit value as per your requirements
@@ -293,6 +294,8 @@ const verifyOTPForgotPassword = async (req, res, next) => {
       });
 
     if (verificationResult.status === "approved") {
+      // Remember who proved the code, for 10 minutes; verifyChangePassword accepts only this.
+      req.session.passwordReset = { mobile: String(mobile), at: Date.now() };
       res.render("user/changePassword", { mobile, title: "Change Password" });
     } else {
       return res.render("user/otpForgotPassword", {
@@ -308,16 +311,27 @@ const verifyOTPForgotPassword = async (req, res, next) => {
     });
   }
 };
+const RESET_WINDOW_MS = 10 * 60 * 1000;
 const verifyChangePassword = async (req, res, next) => {
   const { mobile } = req.body;
   try {
-    const user = await User.findOne({ mobile: req.body.mobile });
+    // Only right after this session verified a code for this number. It used to reset the
+    // password of any mobile number posted here, with no code at all, and sign in as them.
+    const reset = req.session.passwordReset;
+    delete req.session.passwordReset;
+    if (!reset || reset.mobile !== String(mobile) || Date.now() - reset.at > RESET_WINDOW_MS) {
+      return res.render("user/loginForgotPassword", { title: "Forgot Password", msg: "Please verify your phone number again." });
+    }
+    if (!req.body.password || String(req.body.password).length < 8) {
+      return res.render("user/loginForgotPassword", { title: "Forgot Password", msg: "Choose a password of at least 8 characters." });
+    }
+    const user = await User.findOne({ mobile: String(mobile) });
 
     const saltRounds = 10; // Number of salt rounds for bcrypt
 
     // Hash the password using bcrypt
     const hashedPassword = await bcrypt.hash(req.body.password, saltRounds);
-    req.session.user = user; // Create a user session
+    await startUserSession(req, user); // fresh session id, no password hash in it
     user.isLoggedIn = true;
     user.password = hashedPassword;
     await user.save();

@@ -14,6 +14,7 @@ const Cart = require("../models/cart");
 const Order = require("../models/order");
 const Product = require("../models/product");
 const Wallet = require("../models/wallet");
+const { settleClosedOrders, dropAbandonedPayments } = require("./orderSettlement");
 
 const rendereditUserProfile = async (req, res) => {
   if (req.session.user && req.session.user.access !== "blocked") {
@@ -38,31 +39,15 @@ const renderUserOrder = async (req, res) => {
     const userId = req.params.id;
 
     try {
-      // Fetch orders for the specific user and populate the 'cart.products.product' field
-      const orders = await Order.find({ user: userId })
+      // Drop abandoned online payments; restock + refund cancelled / returned orders once.
+      await dropAbandonedPayments({ user: userId });
+      await settleClosedOrders({ user: userId });
+
+      // Paid orders only: an online payment still in progress isn't an order yet.
+      const orders = await Order.find({ user: userId, paymentStatus: "success" })
         .sort({ createdAt: -1 })
         .populate("cart.products.product");
       const userWallet = await Wallet.findOne({ owner: userId });
-      // Find orders with paymentStatus "failed"
-      const failedOrders = orders.filter(
-        (order) => order.paymentStatus === "failed"
-      );
-
-      // Delete failed orders and increment product stock
-      for (const order of failedOrders) {
-        await deleteOrder(order._id);
-      }
-
-      // Check orderStatus "Cancel" or "Return Approved" and increment stock count
-      for (const order of orders) {
-        if (
-          (order.orderStatus === "Cancel" ||
-            order.orderStatus === "Return Approved") &&
-          order.backStockStatus === "notUploaded"
-        ) {
-          await stockUpdateReturnCancel(order._id);
-        }
-      }
 
       const cart = await Cart.findOne({ user: userId });
       res.render("user/userOrders", {
@@ -89,166 +74,6 @@ const renderUserOrder = async (req, res) => {
   }
 };
 
-const stockUpdateReturnCancel = async (orderId) => {
-  try {
-    const order = await Order.findById(orderId).populate(
-      "cart.products.product"
-    );
-    if (!order) {
-      return;
-    }
-
-    if (
-      order.orderStatus !== "Cancel" &&
-      order.orderStatus !== "Return Approved"
-    ) {
-      return;
-    }
-
-    for (const cartItem of order.cart.products) {
-      const product = await Product.findById(cartItem.product);
-      if (!product) {
-        continue;
-      }
-      product.stock += cartItem.quantity;
-      await product.save();
-    }
-
-    order.backStockStatus = "uploaded";
-    await order.save();
-
-    let userWallet = await Wallet.findOne({
-      owner: order.user,
-      userName: order.userName,
-    });
-
-    if (!userWallet) {
-      userWallet = new Wallet({
-        owner: order.user,
-        userName: order.userName,
-        balance: 0,
-        transactions: [],
-      });
-    }
-
-    if (
-      order.cart.paymentOption === "withoutWallet" &&
-      order.paymentMethod !== "COD"
-    ) {
-      const totalAmount = order.cart.totalAmount;
-      userWallet.balance += totalAmount;
-
-      userWallet.transactions.push({
-        order: orderId,
-        walletUpdate: "walletCredited",
-      });
-    } else if (
-      order.paymentMethod === "COD" &&
-      order.orderStatus === "Return Approved" &&
-      order.cart.paymentOption === "withoutWallet"
-    ) {
-      const userWallet = await Wallet.findOne({ owner: order.user });
-
-      const totalAmount = order.cart.totalAmount;
-      userWallet.balance += totalAmount;
-      // Add the current order ID to the wallet's transactions
-      userWallet.transactions.push({
-        order: orderId,
-        walletUpdate: "walletCredited",
-      });
-
-      // Save the wallet
-      await userWallet.save();
-      return;
-    } else if (order.cart.paymentOption === "withWallet") {
-      const populatedUserWallet = await Wallet.populate(userWallet, {
-        path: "transactions.order",
-      });
-      const transactionIndex = populatedUserWallet.transactions.findIndex(
-        (transaction) => {
-          return (
-            transaction.order &&
-            transaction.order._id.toString() === orderId.toString() &&
-            transaction.walletUpdate === "walletNotCredited"
-          );
-        }
-      );
-
-      if (transactionIndex !== -1) {
-        const transaction = populatedUserWallet.transactions[transactionIndex];
-
-        if (
-          order.paymentMethod !== "COD" &&
-          (order.orderStatus === "Cancel" ||
-            order.orderStatus === "Return Approved")
-        ) {
-          const totalAmount = order.cart.totalAmount;
-          userWallet.balance += totalAmount;
-        } else if (
-          order.paymentMethod === "COD" &&
-          order.cart.paymentOption === "withWallet" &&
-          order.orderStatus !== "Return Approved"
-        ) {
-          const walletAmount = order.cart.walletAmount;
-          userWallet.balance += walletAmount;
-        } else if (
-          order.paymentMethod === "COD" &&
-          order.cart.paymentOption === "withWallet" &&
-          order.orderStatus === "Return Approved"
-        ) {
-          const totalAmount = order.cart.totalAmount;
-          userWallet.balance += totalAmount;
-        }
-
-        transaction.walletUpdate = "walletCredited";
-        populatedUserWallet.transactions[transactionIndex] = transaction;
-      } else {
-        populatedUserWallet.transactions.push({
-          order: orderId,
-          walletUpdate: "walletNotCredited",
-        });
-      }
-
-      await populatedUserWallet.save();
-    }
-
-    await userWallet.save();
-  } catch (error) {}
-};
-
-const deleteOrder = async (orderId) => {
-  try {
-    // Find the order by its ID and populate the 'cart.products.product' field
-    const order = await Order.findById(orderId).populate(
-      "cart.products.product"
-    );
-
-    if (!order) {
-      return;
-    }
-
-    // Check if the order has paymentStatus "failed"
-    if (order.paymentStatus !== "failed") {
-      return;
-    }
-
-    // Iterate over the products in the order and increment the stock
-    for (const cartItem of order.cart.products) {
-      const product = await Product.findById(cartItem.product);
-
-      if (!product) {
-        continue;
-      }
-
-      product.stock += cartItem.quantity;
-      await product.save();
-    }
-
-    // Delete the order
-    await Order.findByIdAndRemove(orderId);
-  } catch (error) {}
-};
-// Function to update user profile picture
 const updateProfilePicture = async (req, res) => {
   try {
     // upload.single("image");

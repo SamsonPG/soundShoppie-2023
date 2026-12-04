@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const express = require("express");
 const Product = require("../models/product");
 const Category = require("../models/category");
@@ -696,10 +697,17 @@ const displayProductsByPriceRange = async (req, res) => {
   }
 };
 
+// trusted(): sanitizeFilter turns code-written $-operators into literal matches, which broke
+// the price-range filter and the search box. The values inside are forced to numbers / escaped.
+const priceBetween = (minPrice, maxPrice) =>
+  mongoose.trusted({ $gte: Number(minPrice) || 0, $lte: Number(maxPrice) || Number.MAX_SAFE_INTEGER });
+/** Text matched literally, not as a regular expression ("(" used to crash the search). */
+const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const getProductsByPriceDescendingRange = async (minPrice, maxPrice) => {
   return Product.find({
     view: "unblocked",
-    price: { $gte: minPrice, $lte: maxPrice },
+    price: priceBetween(minPrice, maxPrice),
   })
     .sort({ price: -1 })
     .populate("category");
@@ -708,7 +716,7 @@ const getProductsByPriceDescendingRange = async (minPrice, maxPrice) => {
 const getProductsByPriceAscendingRange = async (minPrice, maxPrice) => {
   return Product.find({
     view: "unblocked",
-    price: { $gte: minPrice, $lte: maxPrice },
+    price: priceBetween(minPrice, maxPrice),
   })
     .sort({ price: 1 })
     .populate("category");
@@ -771,7 +779,7 @@ const productSearch = async (req, res) => {
   try {
     const searchQuery = req.query.q;
     const products = await Product.find({
-      title: { $regex: searchQuery, $options: "i" },
+      title: mongoose.trusted({ $regex: escapeRegex(searchQuery || ""), $options: "i" }),
       view: "unblocked",
     }).exec();
     res.json(products);

@@ -12,6 +12,8 @@ const Wallet = require("../models/wallet");
 const round2 = (n) => Math.round(n * 100) / 100;
 /** Share of the order total the wallet may pay (the checkout page uses the same 50%). */
 const WALLET_SHARE = 0.5;
+/** Most of the order total a coupon may cover (the cart only offers coupons within it). */
+const COUPON_SHARE = 0.5;
 
 /**
  * @param {string} userId  the signed-in shopper
@@ -30,7 +32,9 @@ async function checkoutTotals(userId, cart, paymentOption) {
     totalAmount += unit * item.quantity;
   }
   totalAmount = round2(totalAmount);
-  const couponDiscount = Math.min(Math.max(cart.coupon?.discount || 0, 0), totalAmount);
+  // A coupon may cover at most half the order (the rule it was applied under). It used to be
+  // capped only at the total, so applying it and then shrinking the cart made orders ~free.
+  const couponDiscount = round2(Math.min(Math.max(cart.coupon?.discount || 0, 0), totalAmount * COUPON_SHARE));
   const payable = round2(totalAmount - couponDiscount);
 
   let wallet = null;

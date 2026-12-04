@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const express = require("express");
 const Category = require("../models/category");
 const adminRouter = express.Router();
@@ -49,7 +50,8 @@ const addCategory = async (req, res) => {
 
     // Check if category with the same name already exists (case-insensitive)
     const existingCategory = await Category.findOne({
-      name: { $regex: new RegExp(`^${name}$`, "i") },
+      // trusted(): sanitizeFilter would neutralise this check; the name is matched literally.
+      name: mongoose.trusted({ $regex: new RegExp(`^${String(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") }),
     });
 
     if (existingCategory) {

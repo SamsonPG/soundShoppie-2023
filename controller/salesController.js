@@ -70,7 +70,8 @@ const rendersalesReportTable = async (req, res, next) => {
 
     // Fetch orders within the selected timeframe
     const orders = await Order.find({
-      createdAt: { $gte: startDate, $lte: endDate },
+      // trusted(): sanitizeFilter would turn this date range into a literal match.
+      createdAt: mongoose.trusted({ $gte: startDate, $lte: endDate }),
       orderStatus: "Delivered", // Only fetch orders with "Delivered" status
     }).populate("cart.products.product");
 
