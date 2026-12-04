@@ -156,7 +156,7 @@ id="sidebar"
             
             <div class="thumbnail_images">
               <ul id="thumbnail">
-                <% if (product.images && product.images.length > 1) { %>
+                <% if (product.images && product.images.length > 0) { %>
                   <% product.images.forEach((image, index) => { %>
                     <li>
                       <button type="button" class="thumb-btn<%= index === 0 ? ' active' : '' %>" onclick="changeImage(this.querySelector('img'))" aria-label="Show photo <%= index + 1 %> of <%= product.images.length %>">
