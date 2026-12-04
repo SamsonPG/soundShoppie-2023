@@ -25,16 +25,17 @@ recovered, so the catalogue is rebuilt (`scripts/seed.js`, which upgrades a live
 
 ### Photo credits
 
-All 28 product photos (and the three hero banners, made from them) are free photos from
+All 35 product photos (and the three hero banners, made from them) are free photos from
 [Unsplash](https://unsplash.com) under the [Unsplash License](https://unsplash.com/license)
-(free to use; credit not required, given with thanks). Each is cut out onto white and squared;
-the product page shows the photographer too.
+(free to use; credit not required, given with thanks). Each is cut out onto white and squared
+(close-ups are cropped square); where a product has several photos they come from one
+photographer's shoot. The product page shows the photographer too.
 
 - Stefan Riedl: [photo](https://unsplash.com/photos/r2uugFQvAZ0)
-- gomi: [photo 1](https://unsplash.com/photos/QV41ArqYbIE), [photo 2](https://unsplash.com/photos/dWzHgzm6TJ0), [photo 3](https://unsplash.com/photos/xrXQ9dizarg), [photo 4](https://unsplash.com/photos/b9-r9L52UVI)
+- gomi: [photo 1](https://unsplash.com/photos/QV41ArqYbIE), [photo 2](https://unsplash.com/photos/dWzHgzm6TJ0), [photo 3](https://unsplash.com/photos/v-i5lzRiSPc), [photo 4](https://unsplash.com/photos/OgF4W7opw_U), [photo 5](https://unsplash.com/photos/xrXQ9dizarg), [photo 6](https://unsplash.com/photos/b9-r9L52UVI), [photo 7](https://unsplash.com/photos/54IdCUzNWFA)
 - Kuiye Chen: [photo](https://unsplash.com/photos/NuOGFo4PudE)
 - Nidheesh Kavalan: [photo](https://unsplash.com/photos/wscuT4NtHXE)
-- Blaz Erzetic: [photo 1](https://unsplash.com/photos/wkJKmEvOps8), [photo 2](https://unsplash.com/photos/tqAmHGbIPdM), [photo 3](https://unsplash.com/photos/80VLgM7z6yw), [photo 4](https://unsplash.com/photos/POSEpGFATJ0), [photo 5](https://unsplash.com/photos/FVO8Brah-yM), [photo 6](https://unsplash.com/photos/gmD-3m5caxM)
+- Blaz Erzetic: [photo 1](https://unsplash.com/photos/wkJKmEvOps8), [photo 2](https://unsplash.com/photos/tqAmHGbIPdM), [photo 3](https://unsplash.com/photos/z1Y7CykA5Z8), [photo 4](https://unsplash.com/photos/80VLgM7z6yw), [photo 5](https://unsplash.com/photos/POSEpGFATJ0), [photo 6](https://unsplash.com/photos/FVO8Brah-yM), [photo 7](https://unsplash.com/photos/_KwrqAbjrbE), [photo 8](https://unsplash.com/photos/gmD-3m5caxM)
 - Cosmin Ursea: [photo](https://unsplash.com/photos/0QAe85hi_Mw)
 - Kiran CK: [photo](https://unsplash.com/photos/LSNJ-pltdu8)
 - Andrey Matveev: [photo](https://unsplash.com/photos/OnUG2D_cWpg)
@@ -45,7 +46,7 @@ the product page shows the photographer too.
 - Moritz Kindler: [photo](https://unsplash.com/photos/en-9cltURag)
 - Behnam Norouzi: [photo](https://unsplash.com/photos/qhqFVkrArIA)
 - Suleman Serwar: [photo](https://unsplash.com/photos/L0NApha-j0w)
-- Sam Grozyan: [photo](https://unsplash.com/photos/uNC9-RgzjTA)
+- Sam Grozyan: [photo 1](https://unsplash.com/photos/uNC9-RgzjTA), [photo 2](https://unsplash.com/photos/P7KF3cTRKcE), [photo 3](https://unsplash.com/photos/yDC3NXxrtyc)
 - Robert Stump: [photo](https://unsplash.com/photos/EZL-sB9tFfI)
 - Mathew Schwartz: [photo](https://unsplash.com/photos/E1n-5Emx38M)
 

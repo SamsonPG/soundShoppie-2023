@@ -23,7 +23,7 @@ const Category = require("../models/category");
 const Product = require("../models/product");
 const Carousel = require("../models/carousel");
 
-const CATALOGUE_VERSION = 2;
+const CATALOGUE_VERSION = 3; // 3: extra photos (same photographer, same shoot) for 5 products
 
 const CATEGORIES = [
   { name: "Headphones", description: "Over-ear and on-ear headphones", offerpercentage: 10 },
@@ -36,12 +36,12 @@ const CATEGORIES = [
 // [title, category, price (INR), description, images, photo credit, title it replaces in catalogue 1]
 const PRODUCTS = [
   ["Noise Cancelling Over Ear Headphones", "Headphones", 24999, "Over-ear headphones with active noise cancelling, a mesh headband and cushioned cups for all-day listening.", ["unsplash-r2uugFQvAZ0.jpg"], "Stefan Riedl"],
-  ["Marbled Bluetooth Speaker Ocean", "Speakers", 5999, "Hand-marbled portable speaker in ocean blues, so no two are alike. Rechargeable, with a perforated front grille.", ["unsplash-QV41ArqYbIE.jpg", "unsplash-dWzHgzm6TJ0.jpg"], "gomi", "Portable Bluetooth Speaker"],
+  ["Marbled Bluetooth Speaker Ocean", "Speakers", 5999, "Hand-marbled portable speaker in ocean blues, so no two are alike. Rechargeable, with a perforated front grille.", ["unsplash-QV41ArqYbIE.jpg", "unsplash-dWzHgzm6TJ0.jpg", "unsplash-v-i5lzRiSPc.jpg", "unsplash-OgF4W7opw_U.jpg"], "gomi", "Portable Bluetooth Speaker"],
   ["Classic Wireless Earbuds White", "Earbuds", 2999, "Lightweight stem earbuds with a relaxed open fit, for calls, podcasts and music.", ["unsplash-NuOGFo4PudE.jpg"], "Kuiye Chen", "In Ear Wired Earphones"],
   ["Wireless Earbuds With Case", "Earbuds", 14999, "Noise-cancelling in-ear earbuds that charge in a pocket-size magnetic case.", ["unsplash-wscuT4NtHXE.jpg"], "Nidheesh Kavalan"],
   ["Desktop Headphone Amplifier", "Accessories", 8999, "Compact desktop amplifier with a volume knob and a 6.3 mm output, for driving studio headphones.", ["unsplash-wkJKmEvOps8.jpg"], "Blaz Erzetic", "Earbud Carrying Case"],
   ["Wireless Over Ear Headphones", "Headphones", 9999, "Closed-back wireless headphones with soft cushioned ear cups and a fold-flat design for travel.", ["unsplash-0QAe85hi_Mw.jpg"], "Cosmin Ursea"],
-  ["Wood Cup Open Back Headphones", "Headphones", 18999, "Open-back headphones with wooden cups and a self-adjusting headband, for a wide, natural sound.", ["unsplash-tqAmHGbIPdM.jpg"], "Blaz Erzetic", "Leather Wired Headphones"],
+  ["Wood Cup Open Back Headphones", "Headphones", 18999, "Open-back headphones with wooden cups and a self-adjusting headband, for a wide, natural sound.", ["unsplash-tqAmHGbIPdM.jpg", "unsplash-z1Y7CykA5Z8.jpg"], "Blaz Erzetic", "Leather Wired Headphones"],
   ["Studio Wired Headphones", "Headphones", 3499, "Lightweight wired headphones with swivel ear cups and a single-sided cable.", ["unsplash-LSNJ-pltdu8.jpg"], "Kiran CK"],
   ["Bass Boost Wireless Headphones", "Headphones", 4999, "Wireless headphones tuned for deep bass, with wood-inlay ear cups and on-ear controls.", ["unsplash-OnUG2D_cWpg.jpg"], "Andrey Matveev"],
   ["Red On Ear Wired Headphones", "Headphones", 1299, "Light, colourful on-ear headphones for school, travel and everyday music.", ["unsplash-Tt_TIhVpYoM.jpg"], "Yarenci Hdz"],
@@ -53,13 +53,13 @@ const PRODUCTS = [
   ["True Wireless Earbuds Plus", "Earbuds", 9999, "True wireless earbuds with a slim flip-top case and touch controls.", ["unsplash-pCLu1XhmGiU.jpg"], "insung yoon", "Classic Wired Earbuds White"],
   ["Metal In Ear Earphones", "Earphones", 1799, "In-ear earphones with brushed metal housings and a tangle-resistant cable.", ["unsplash-qhqFVkrArIA.jpg"], "Behnam Norouzi"],
   ["Planar Open Back Headphones", "Headphones", 34999, "Planar magnetic open-back headphones with wooden housings and metal grilles.", ["unsplash-80VLgM7z6yw.jpg", "unsplash-POSEpGFATJ0.jpg"], "Blaz Erzetic", "Pro In Ear Monitors"],
-  ["Open Back Studio Headphones", "Headphones", 29999, "Open-back studio headphones with a suspension headband and metal grilles, built for long mixing sessions.", ["unsplash-FVO8Brah-yM.jpg"], "Blaz Erzetic", "Gaming Headset With Mic"],
+  ["Open Back Studio Headphones", "Headphones", 29999, "Open-back studio headphones with a suspension headband and metal grilles, built for long mixing sessions.", ["unsplash-FVO8Brah-yM.jpg", "unsplash-_KwrqAbjrbE.jpg"], "Blaz Erzetic", "Gaming Headset With Mic"],
   ["Everyday Wireless Headphones", "Headphones", 5999, "Comfortable wireless headphones in sand and grey, for work calls, music and everything in between.", ["unsplash-L0NApha-j0w.jpg"], "Suleman Serwar"],
-  ["Over Ear Headphones Forest Green", "Headphones", 21999, "Over-ear headphones with a knit mesh headband and aluminium cups in deep forest green.", ["unsplash-uNC9-RgzjTA.jpg"], "Sam Grozyan", "Foldable Headphones Black"],
+  ["Over Ear Headphones Forest Green", "Headphones", 21999, "Over-ear headphones with a knit mesh headband and aluminium cups in deep forest green.", ["unsplash-uNC9-RgzjTA.jpg", "unsplash-P7KF3cTRKcE.jpg", "unsplash-yDC3NXxrtyc.jpg"], "Sam Grozyan", "Foldable Headphones Black"],
   ["Mini Smart Speaker Midnight", "Speakers", 8999, "Round smart speaker in midnight mesh with a glowing touch top.", ["unsplash-EZL-sB9tFfI.jpg"], "Robert Stump", "Noise Cancelling Headphones Matte Black"],
   ["Headphone Stand With Oak Base", "Accessories", 2999, "Black metal headphone stand on a solid oak base.", ["unsplash-gmD-3m5caxM.jpg"], "Blaz Erzetic", "Walnut Headphone Stand"],
   ["Curved Headphone Stand Black", "Accessories", 1999, "Curved black stand that holds headphones by the headband and keeps the desk clear.", ["unsplash-E1n-5Emx38M.jpg"], "Mathew Schwartz", "Oak Headphone Stand"],
-  ["Marbled Bluetooth Speaker Lime", "Speakers", 5999, "Hand-marbled portable speaker in lime and teal, so no two are alike.", ["unsplash-xrXQ9dizarg.jpg", "unsplash-b9-r9L52UVI.jpg"], "gomi", "Metal Headphone Stand Black"],
+  ["Marbled Bluetooth Speaker Lime", "Speakers", 5999, "Hand-marbled portable speaker in lime and teal, so no two are alike.", ["unsplash-xrXQ9dizarg.jpg", "unsplash-b9-r9L52UVI.jpg", "unsplash-54IdCUzNWFA.jpg"], "gomi", "Metal Headphone Stand Black"],
 ];
 
 // The landing page shows one active carousel and slides through its images; its heading and
