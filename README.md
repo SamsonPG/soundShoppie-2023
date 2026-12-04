@@ -35,7 +35,9 @@ A second review in December 2026 tried each flow as an attacker, against a real 
   MIME-sniffing headers; a wallet vanished after renaming the account; a regex search crashed on `(`.
 
 `npm test` runs the regression tests (no database needed); `npm run test:e2e` runs the shop end to end on a
-throwaway in-memory MongoDB (sign-up, cart, wishlist, checkout, and every attack above). Deploys to Render's free plan from `render.yaml`,
+throwaway in-memory MongoDB (sign-up, cart, wishlist, checkout, and every attack above). `npm run test:browser` drives the
+shopper and admin pages in a real browser (the installed Edge; `PW_CHANNEL=chrome` for Chrome) on the same kind of local copy,
+and `npm run check:live` checks the live site's public pages. Deploys to Render's free plan from `render.yaml`,
 with a free MongoDB Atlas database; settings are listed in `.env.example`. The 2023 product data could not be
 recovered, so the catalogue is rebuilt (`scripts/seed.js`, which upgrades a live catalogue in place).
 

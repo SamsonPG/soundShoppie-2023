@@ -8,7 +8,9 @@
     "dev": "nodemon app.js",
     "seed": "node scripts/seed.js",
     "test": "node --test \"test/*.test.js\"",
-    "test:e2e": "node test/e2e.js"
+    "test:e2e": "node test/e2e.js",
+    "test:browser": "node test/browser/shopper-check.js && node test/browser/admin-check.js",
+    "check:live": "node test/browser/live-check.js"
   },
   "author": "Samson P G",
   "license": "ISC",
@@ -34,7 +36,8 @@
   },
   "devDependencies": {
     "mongodb-memory-server": "^10.4.3",
-    "nodemon": "^3.1.7"
+    "nodemon": "^3.1.7",
+    "playwright-core": "^1.64.1"
   },
   "engines": {
     "node": ">=20.9"
