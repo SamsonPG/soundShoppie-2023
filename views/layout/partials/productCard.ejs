@@ -1,0 +1,21 @@
+<%# One product card for every product grid. Needs: product, categories (and app.locals.finalPrice). %>
+<% const cardCategory = product.category && categories.find((c) => c._id.toString() === product.category.toString());
+   const cardOffer = cardCategory && cardCategory.status === "active" && cardCategory.offerpercentage > 0 ? cardCategory.offerpercentage : 0;
+   const cardPrice = finalPrice(product, cardCategory); %>
+<div class="product-card m-2">
+  <a class="image-container d-block" href="/productDetails/<%= product._id %>" tabindex="-1" aria-hidden="true">
+    <% if (cardOffer) { %>
+    <div><span class="badge rounded-pill badge-notification bg-danger"><div><div class="m-1"><%= cardOffer %> %</div><div class="m-1">off</div></div></span></div>
+    <% } %>
+    <img class="card-img-top" src="/uploads/product/<%= product.images && product.images.length ? product.images[0] : 'default-product.jpg' %>" alt="" width="250" height="250" loading="lazy" decoding="async" />
+    <% if (product.stock === 0) { %>
+    <div class="overlay"><p class="overlay-text">Out of Stock</p></div>
+    <% } %>
+  </a>
+  <div class="card-body">
+    <h5 class="card-title" title="<%= product.title %>"><%= product.title %></h5>
+    <div class="card-category"><%= cardCategory ? cardCategory.name : "" %></div>
+    <div class="card-price">₹<%= cardPrice.toLocaleString("en-IN") %><% if (cardPrice < product.price) { %> <del>₹<%= product.price.toLocaleString("en-IN") %></del><% } %></div>
+    <a href="/productDetails/<%= product._id %>" class="card-details-btn">Product Details<span class="visually-hidden">: <%= product.title %></span></a>
+  </div>
+</div>

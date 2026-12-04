@@ -12,6 +12,7 @@ const cartController = require("../controller/cartController");
 const Order = require("../models/order");
 const { checkoutTotals } = require("./checkoutTotals");
 const Wallet = require("../models/wallet");
+const { finalPrice } = require("../utils/price");
 
 const {
   refreshUserSession,
@@ -548,30 +549,7 @@ const adminDeleteOrder = async (req, res, next) => {
     res.redirect("/error"); // Redirect to an error page or you can render an error message
   }
 };
-const calculateFinalPrice = (product) => {
-  let finalprice = 0;
-  if (
-    product.category &&
-    product.category.offerpercentage > 0 &&
-    product.category.status === "active"
-  ) {
-    if (product.offerprice > 0 && product.status === "active") {
-      finalprice =
-        product.price -
-        (product.price * product.category.offerpercentage) / 100 -
-        product.offerprice;
-    } else {
-      finalprice =
-        product.price -
-        (product.price * product.category.offerpercentage) / 100;
-    }
-  } else if (product.offerprice > 0 && product.status === "active") {
-    finalprice = product.price - product.offerprice;
-  } else {
-    finalprice = product.price;
-  }
-  return finalprice;
-};
+const calculateFinalPrice = (product) => finalPrice(product);
 
 const buyNow = async (req, res) => {
   try {

@@ -107,17 +107,15 @@
   <div class="container">
     <div class="col-md-12 pt-5 pb-2 ourTeam-hedding text-center">
       <p>
-        Welcome to soundShoppie... an audio lovers first destination. we started
-        our journey with a <strong>shared love for headphones</strong> and the
-        desire to share this passion with others. They strongly believe that
-        great sound is one of life's purest pleasures and that quality audio
-        devices by extension lead to a better life.
+        SoundShoppie is a first stop for audio lovers. It started with a
+        <strong>shared love for headphones</strong> and the wish to pass that
+        passion on, because great sound is one of life's simple pleasures.
       </p>
     </div>
     <div
       class="d-flex justify-content-center align-items-center flex-column mb-5"
     >
-      <p>Loving us more?... please add ourself to your fingertips...</p>
+      <p>Keep us one tap away: add SoundShoppie to your home screen.</p>
       <div class="add-product-shortcut">
         <button
           id="addShortcutButton"
@@ -150,124 +148,7 @@
     <!-- Start of Card Deck Layout -->
     <div class="card-deck d-flex justify-content-center align-items-center">
       <% products.forEach((product, index) => { %>
-      <div class="product-card m-2">
-        <div></div>
-        <div class="image-container">
-          <div>
-            <% if (product.category) { %> <% const category =
-            categories.find(cat => cat._id.toString() ===
-            product.category.toString()); %> <% if (category.offerpercentage > 0
-            && category.status === "active") { %>
-            <span class="badge rounded-pill badge-notification bg-danger">
-              <div>
-                <div class="m-1"><%= category.offerpercentage %> %</div>
-                <div class="m-1">off</div>
-              </div></span
-            >
-            <% } %> <% } %>
-          </div>
-          <img
-            class="card-img-top"
-            src="/uploads/product/<%= product.images && product.images.length > 0 ? product.images[0] : 'default-product.jpg' %>"
-            alt="Product Image"
-          />
-
-          <% if (product.stock == 0) { %>
-          <div class="overlay">
-            <p class="overlay-text">Out of Stock</p>
-          </div>
-          <% } %>
-        </div>
-        <div class="card-body">
-          <% if(product.title) { %> <% const productName = product.title.length
-          > 7 ? product.title.substring(0, 7) + '...' : product.title; %>
-          <h5 class="card-title"><%= productName %></h5>
-          <% } %>
-
-          <div class="card-price">
-            <% if (product.category) { %> <% const category =
-            categories.find(cat => cat._id.toString() ===
-            product.category.toString()); %> <% if (category) { %> <% const
-            categoryName = category.name; %> <% if (categoryName.length > 10) {
-            %>
-            <span class="category-name truncate"><%= categoryName %></span>
-            <% } else { %> <%= categoryName %> <% } %> <% } else { %>
-            <span>Category not found</span>
-            <% } %> <% } %>
-          </div>
-
-          <div class="card-rating">
-            <% for (let i = 0; i < 5; i++) { %> <% if (i < product.rating) { %>
-            <span class="fa fa-star"></span>
-            <% } else { %>
-            <span class="fa fa-star-o"></span>
-            <% } %> <% } %>
-          </div>
-          <div>
-            <% if (product.stock>0) { %> <% if (product.category) { %> <% const
-            category = categories.find(cat => cat._id.toString() ===
-            product.category.toString()); %> <% if (category.offerpercentage > 0
-            && category.status === "active" && product.offerprice > 0 &&
-            product.status === "active") { %>
-            <div class="card-price">
-              ₹<%= product.price - (product.price * (category.offerpercentage /
-              100)) - product.offerprice %>
-            </div>
-            <del>₹<%= product.price %></del>
-            <div class="p-1"></div>
-            <% } %> <% } %> <% if (product.category) { %> <% const category =
-            categories.find(cat => cat._id.toString() ===
-            product.category.toString()); %> <% if (category.offerpercentage > 0
-            && category.status === "active" && product.status === "inactive") {
-            %>
-            <div class="card-price">
-              ₹<%= product.price - (product.price * (category.offerpercentage /
-              100)) %>
-            </div>
-            <del>₹<%= product.price %></del>
-            <div class="p-1"></div>
-
-            <% } %> <% } %> <% if (product.category) { %> <% const category =
-            categories.find(cat => cat._id.toString() ===
-            product.category.toString()); %> <% if (product.offerprice > 0 &&
-            product.status === "active" && category.status === "inactive") { %>
-            <div class="card-price">
-              ₹<%= product.price - product.offerprice %>
-            </div>
-            <del>₹<%= product.price %></del>
-            <div class="p-1"></div>
-
-            <% } %> <% } %> <% if (product.category) { %> <% const category =
-            categories.find(cat => cat._id.toString() ===
-            product.category.toString()); %> <% if (category.status ===
-            "inactive" && product.status === "inactive") { %>
-            <div class="card-price">₹<%= product.price %></div>
-            <div class="p-3"></div>
-
-            <% } %> <% } %> <% } %>
-          </div>
-          <div>
-            <% if (product.category) { %> <% const category =
-            categories.find(cat => cat._id.toString() ===
-            product.category.toString()); %> <%if(product.stock === 0 ){%>
-            <div class="card-price">₹<%= product.price %></div>
-            <div class="p-3"></div>
-            <% } %><%if(product.offerprice === 0 && product.status ===
-            "active"){%>
-            <div class="card-price">₹<%= product.price %></div>
-            <div class="p-3"></div>
-            <% } %><%if( category.offerpercentage===0 && category.status ===
-            "active"){%>
-            <div class="card-price">₹<%= product.price %></div>
-            <div class="p-3"></div>
-            <% } %><% } %>
-          </div>
-
-          <a href="/productDetails/<%= product._id %>" class="card-details-btn"
-            >Product Details</a
-          >
-        </div>
-      </div>
+      <%- include('../layout/partials/productCard', { product, categories }) %>
       <% }); %>
     </div>
 

@@ -10,6 +10,7 @@ const ObjectId = mongoose.Types.ObjectId;
 const { calculateTotal } = require("../public/script/helper");
 const Wallet = require("../models/wallet");
 const Coupons = require("../models/coupon");
+const { finalPrice } = require("../utils/price");
 class CartItem {
   constructor(product, quantity) {
     this.product = product;
@@ -210,30 +211,7 @@ const applyCoupon = async (req, res) => {
   }
 };
 
-const calculateFinalPrice = (product) => {
-  let finalprice = 0;
-  if (
-    product.category &&
-    product.category.offerpercentage > 0 &&
-    product.category.status === "active"
-  ) {
-    if (product.offerprice > 0 && product.status === "active") {
-      finalprice =
-        product.price -
-        (product.price * product.category.offerpercentage) / 100 -
-        product.offerprice;
-    } else {
-      finalprice =
-        product.price -
-        (product.price * product.category.offerpercentage) / 100;
-    }
-  } else if (product.offerprice > 0 && product.status === "active") {
-    finalprice = product.price - product.offerprice;
-  } else {
-    finalprice = product.price;
-  }
-  return finalprice;
-};
+const calculateFinalPrice = (product) => finalPrice(product);
 
 const addToCart = async (req, res) => {
   try {
