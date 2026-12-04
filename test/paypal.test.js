@@ -36,9 +36,11 @@ test("rupees convert to a two-decimal USD string", () => {
 });
 
 test("pay: PayPal order is for the server's total in USD, and the shopper goes to approve it", async (t) => {
-  t.mock.method(Cart, "findOne", async () => ({ products: [{ product: "p1", quantity: 2, finalprice: 0 }], coupon: { discount: 0 } }));
+  t.mock.method(Cart, "findOne", async () => ({ products: [{ product: "p1", quantity: 2, finalprice: 0 }], coupon: { discount: 0 }, save: async () => {} }));
   t.mock.method(User, "findById", async () => ({ name: "Test", mobile: "1", addresses: [{ city: "Thrissur" }] }));
-  t.mock.method(Product, "findById", async () => ({ price: 4000 }));
+  // Awaited directly (checkoutTotals) or with .populate("category") (refreshCartPrices).
+  const product = { price: 4000 };
+  t.mock.method(Product, "findById", () => Object.assign(Promise.resolve(product), { populate: async () => product }));
   let saved = null;
   t.mock.method(Order, "create", async (doc) => {
     saved = { ...doc, _id: { toString: () => "o1" }, save: async () => {} };

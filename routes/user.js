@@ -31,6 +31,7 @@ const razorpayController = require("../controller/razorpayController");
 const userProfileController = require("../controller/userProfileController");
 
 const { ownAccount, ownOrder } = require("../middlewares/ownership");
+const sameSiteOnly = require("../middlewares/sameSiteOnly");
 const Carousel = require("../models/carousel");
 const {
   refreshUserSession,
@@ -458,27 +459,27 @@ userRouter.get(
   cartController.renderCartPage
 );
 userRouter.get(
-  "/add-to-cart/:id",
+  "/add-to-cart/:id", sameSiteOnly,
   refreshUserSession,
   userLoginVerify,
   cartController.addToCart
 );
 userRouter.get(
-  "/cart/increment/:itemId",
+  "/cart/increment/:itemId", sameSiteOnly,
 
   refreshUserSession,
   userLoginVerify,
   cartController.incrementCartItem
 );
 userRouter.get(
-  "/cart/decrement/:itemId",
+  "/cart/decrement/:itemId", sameSiteOnly,
 
   refreshUserSession,
   userLoginVerify,
   cartController.decrementCartItem
 );
 userRouter.get(
-  "/cart/delete/:itemId",
+  "/cart/delete/:itemId", sameSiteOnly,
 
   refreshUserSession,
   userLoginVerify,
@@ -515,7 +516,7 @@ userRouter.get(
   orderController.renderCheckOutPage
 );
 userRouter.get(
-  "/user/buyNow/:productId",
+  "/user/buyNow/:productId", sameSiteOnly,
   refreshUserSession,
   userLoginVerify,
   orderController.buyNow
@@ -570,7 +571,7 @@ userRouter.get(
 
 // Add a new route for handling the cancel URL
 userRouter.get(
-  "/cancel",
+  "/cancel", sameSiteOnly,
 
   refreshUserSession,
   userLoginVerify,
@@ -713,14 +714,14 @@ userRouter.get(
   wishlistController.renderWishlistPage
 );
 userRouter.get(
-  "/add-to-wishlist/:id",
+  "/add-to-wishlist/:id", sameSiteOnly,
   refreshUserSession,
   userLoginVerify,
   wishlistController.addToWishlist
 );
 
 userRouter.get(
-  "/delete-wishlist-item/:index",
+  "/delete-wishlist-item/:index", sameSiteOnly,
   refreshUserSession,
   userLoginVerify,
   wishlistController.deleteWishlistItem

@@ -146,6 +146,25 @@ const sendOTPSignup = async (req, res, next) => {
       return res.redirect("/userHome");
     }
 
+    // Keep the new account's details on the server (password hashed) until the code is
+    // verified. They used to go back to the browser in hidden fields, password included.
+    // "Resend code" posts no password and reuses what is kept.
+    const kept = req.session.pendingSignup;
+    if (password) {
+      if (String(password).length < 8) {
+        return res.render("user/signupMobile", { title: "Sign Up", msg: "Choose a password of at least 8 characters" });
+      }
+      req.session.pendingSignup = {
+        name: String(name || ""),
+        email: String(email || ""),
+        mobile: String(mobile),
+        passwordHash: await bcrypt.hash(String(password), 10),
+        at: Date.now(),
+      };
+    } else if (!kept || kept.mobile !== String(mobile)) {
+      return res.render("user/signupMobile", { title: "Sign Up", msg: "Please fill in the sign-up form again." });
+    }
+
     // Send OTP using Twilio
     const otpResponse = await client.verify.v2
       .services(TWILIO_SERVICE_SID)
@@ -158,7 +177,6 @@ const sendOTPSignup = async (req, res, next) => {
       mobile,
       name,
       email,
-      password,
       title: "OTP Signup ",
       msg: "",
     });
@@ -170,9 +188,17 @@ const sendOTPSignup = async (req, res, next) => {
   }
 };
 
+const SIGNUP_WINDOW_MS = 15 * 60 * 1000;
 const verifyOTPSignup = async (req, res, next) => {
-  const { mobile, otp, name, email, password } = req.body;
+  const { otp } = req.body;
+  // The account details come from the server-side copy made by sendOTPSignup.
+  const pending = req.session.pendingSignup;
+  const mobile = pending && pending.mobile;
   try {
+    if (!pending || Date.now() - pending.at > SIGNUP_WINDOW_MS) {
+      delete req.session.pendingSignup;
+      return res.render("user/signupMobile", { msg: "Please fill in the sign-up form again.", title: "Mobile Signup " });
+    }
     // Verify OTP using Twilio
     const verificationResult = await client.verify.v2
       .services(TWILIO_SERVICE_SID)
@@ -182,17 +208,13 @@ const verifyOTPSignup = async (req, res, next) => {
       });
 
     if (verificationResult.status === "approved") {
-      const saltRounds = 10; // Number of salt rounds for bcrypt
-
-      // Hash the password using bcrypt
-      const hashedPassword = await bcrypt.hash(req.body.password, saltRounds);
-
-      // Create a new user object with the hashed password
+      delete req.session.pendingSignup;
+      // Create the account from the kept details (password already hashed)
       const user = new User({
-        name: req.body.name,
-        email: req.body.email,
-        mobile: req.body.mobile,
-        password: hashedPassword,
+        name: pending.name,
+        email: pending.email,
+        mobile: pending.mobile,
+        password: pending.passwordHash,
         image: "",
       });
 

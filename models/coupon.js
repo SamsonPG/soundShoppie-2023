@@ -16,6 +16,7 @@ const couponSchema = new mongoose.Schema({
   discount: {
     type: Number,
     required: false,
+    min: [1, "A coupon must take at least ₹1 off"],
   },
   status: {
     type: String,

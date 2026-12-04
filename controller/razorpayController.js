@@ -14,6 +14,7 @@ const Cart = require("../models/cart");
 const User = require("../models/users");
 const Order = require("../models/order");
 const { checkoutTotals } = require("./checkoutTotals");
+const { refreshCartPrices } = require("./cartPrices");
 
 const razorpayConfigured = Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
 const razorpay = razorpayConfigured
@@ -28,6 +29,7 @@ const payWithRazorpay = async (req, res) => {
 
     const cart = await Cart.findOne({ user: userId });
     if (!cart || !cart.products.length) return res.status(400).json({ error: "Your cart is empty" });
+    await refreshCartPrices(cart); // today's prices, not those from when items were added
     const user = await User.findById(userId);
     if (!user) return res.status(404).json({ error: "User not found" });
     const address = user.addresses[selectedAddressIndex];

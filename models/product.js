@@ -15,11 +15,20 @@ const productSchema = new mongoose.Schema({
     type: Number,
     default: 0.0,
     required: true,
+    min: [0, "Price can't be negative"],
   },
 
   offerprice: {
     type: Number,
     default: 0.0,
+    min: [0, "Offer can't be negative"],
+    // An offer bigger than the price made the product free.
+    validate: {
+      validator: function (v) {
+        return typeof this.price !== "number" || v <= this.price;
+      },
+      message: "Offer can't be more than the price",
+    },
   },
   status: {
     type: String,

@@ -11,6 +11,7 @@ const { calculateTotal } = require("../public/script/helper");
 const cartController = require("../controller/cartController");
 const Order = require("../models/order");
 const { checkoutTotals } = require("./checkoutTotals");
+const { refreshCartPrices } = require("./cartPrices");
 const { settleClosedOrders, dropAbandonedPayments } = require("./orderSettlement");
 const Wallet = require("../models/wallet");
 const { finalPrice } = require("../utils/price");
@@ -38,6 +39,7 @@ const renderCheckOutPage = async (req, res) => {
         options: { strictPopulate: false },
       })
       .exec();
+    await refreshCartPrices(cart); // today's prices, not those from when items were added
 
     if (!cart) {
       throw new Error("Cart not found");
@@ -110,6 +112,7 @@ const renderPlaceOrderPage = async (req, res, next) => {
     // Find the user's cart
     const cart = await Cart.findOne({ user: userId });
     if (!cart || !cart.products.length) return res.redirect("/cart");
+    await refreshCartPrices(cart); // today's prices, not those from when items were added
 
     const user = await User.findById(userId);
     if (!user) {

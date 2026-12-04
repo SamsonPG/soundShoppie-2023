@@ -16,6 +16,7 @@ const User = require("../models/users");
 const Order = require("../models/order");
 const Wallet = require("../models/wallet");
 const { checkoutTotals } = require("./checkoutTotals");
+const { refreshCartPrices } = require("./cartPrices");
 
 const paypalConfigured = () => Boolean(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET);
 const apiBase = () =>
@@ -56,6 +57,7 @@ const payWithPayPal = async (req, res) => {
     const paymentOption = req.body.paymentOption === "withWallet" ? "withWallet" : "withoutWallet";
     const cart = await Cart.findOne({ user: userId });
     if (!cart || !cart.products.length) return res.redirect("/cart");
+    await refreshCartPrices(cart); // today's prices, not those from when items were added
     const user = await User.findById(userId);
     const address = user && user.addresses[Number(req.body.selectedAddressIndex)];
     if (!address) return res.redirect(`/user/checkOut/${userId}`);

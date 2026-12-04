@@ -11,6 +11,7 @@ const { calculateTotal } = require("../public/script/helper");
 const Wallet = require("../models/wallet");
 const Coupons = require("../models/coupon");
 const { finalPrice } = require("../utils/price");
+const { refreshCartPrices } = require("./cartPrices");
 /** Most of one product a single cart may hold: stops one shopper reserving the whole stock. */
 const MAX_PER_ITEM = 5;
 class CartItem {
@@ -48,6 +49,7 @@ const renderCartPage = async (req, res) => {
         totalAmount: 0, // Initialize totalAmount to 0
       });
     }
+    await refreshCartPrices(cart); // today's prices, not those from when items were added
 
     // Check if the 'cart.coupon' object exists before accessing the 'code' property
     const couponCode = cart.coupon ? cart.coupon.code : null;
@@ -183,6 +185,7 @@ const applyCoupon = async (req, res) => {
 
     // Retrieve the cart
     const cart = await Cart.findOne({ user: userId });
+    await refreshCartPrices(cart);
 
     // Retrieve the available coupons for the user's cart
     const availableCoupons = await couponsforCart(userId, cart.totalAmount);

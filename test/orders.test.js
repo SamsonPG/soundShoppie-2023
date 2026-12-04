@@ -91,3 +91,40 @@ test("sign-in is refused after 5 wrong passwords for one email", () => {
   // another email from the same address is still allowed (until the per-address limit)
   assert.equal(limiter.tooManyAttempts({ ip: req.ip, body: { email: "other@example.com" } }), false);
 });
+
+// ---- second review (Dec 2026): link actions, admin input, live cart prices ----
+const sameSiteOnly = require("../middlewares/sameSiteOnly");
+const { refreshCartPrices } = require("../controller/cartPrices");
+const Category = require("../models/category");
+const Coupon = require("../models/coupon");
+
+test("a link action started on another site is refused; on the site it goes through", () => {
+  const run = (site) => {
+    let nextCalled = false, status = 0;
+    const res = { status(c) { status = c; return this; }, render() { return this; } };
+    sameSiteOnly({ get: () => site }, res, () => (nextCalled = true));
+    return { nextCalled, status };
+  };
+  assert.deepEqual(run("cross-site"), { nextCalled: false, status: 403 });
+  assert.equal(run("same-origin").nextCalled, true);
+  assert.equal(run(undefined).nextCalled, true); // older browsers send no header
+});
+
+test("admin can't save a free product, a >90% category offer or a negative coupon", () => {
+  const product = new Product({ title: "t", category: "6b11be84705be0ed28c2fdbb", price: 100, offerprice: 150, description: "d", images: ["a.jpg"], stock: 1 });
+  assert.match(String(product.validateSync()), /more than the price/);
+  const negative = new Product({ title: "t", category: "6b11be84705be0ed28c2fdbb", price: -5, description: "d", images: ["a.jpg"], stock: 1 });
+  assert.match(String(negative.validateSync()), /negative/);
+  assert.match(String(new Category({ name: "c", description: "d", offerpercentage: 150 }).validateSync()), /90%/);
+  assert.match(String(new Coupon({ code: "X", discount: -100, startingDate: new Date(), expiryDate: new Date() }).validateSync()), /at least/);
+});
+
+test("cart lines move to today's price before anything is shown or charged", async (t) => {
+  t.mock.method(Product, "findById", () => ({ populate: async () => ({ price: 2499, offerprice: 0, status: "active", category: null }) }));
+  let saved = false;
+  const cart = { products: [{ product: "p", quantity: 2, finalprice: 1799 }], save: async () => { saved = true; } };
+  await refreshCartPrices(cart);
+  assert.equal(cart.products[0].finalprice, 2499);
+  assert.equal(cart.totalAmount, 4998);
+  assert.equal(saved, true);
+});

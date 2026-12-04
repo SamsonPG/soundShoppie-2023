@@ -16,6 +16,9 @@ process.env.SESSION_SECRET = "e2e-session-secret";
 process.env.TWILIO_ACCOUNT_SID = "AC00000000000000000000000000000000";
 process.env.TWILIO_AUTH_TOKEN = "e2e";
 process.env.TWILIO_SERVICE_SID = "VA00000000000000000000000000000000";
+// Throwaway admin for this in-memory database only (scripts/seed.js ensureAdmin creates it).
+process.env.ADMIN_EMAIL = "admin@e2e.test";
+process.env.ADMIN_PASSWORD = "e2e-admin-password-long";
 
 const results = [];
 const record = (kind, name, ok, detail = "") => results.push({ kind, name, ok, detail });
@@ -31,6 +34,7 @@ const check = async (kind, name, fn) => {
   const mongoose = r("node_modules/mongoose");
   await mongoose.connect(process.env.DB_URI);
   await r("scripts/seed.js").seedDemo();
+  await r("scripts/seed.js").ensureAdmin();
   const [User, Product, Cart, Order, Wallet, Coupon, Wishlist] =
     ["users", "product", "cart", "order", "wallet", "coupon", "wishlist"].map((m) => r("models/" + m));
   const bcrypt = r("node_modules/bcryptjs");
@@ -40,10 +44,11 @@ const check = async (kind, name, fn) => {
 
   const client = () => {
     let cookie = "";
-    const req = async (method, p, body, json) => {
-      const headers = cookie ? { cookie } : {};
+    const req = async (method, p, body, json, extraHeaders = {}) => {
+      const headers = { ...(cookie ? { cookie } : {}), ...extraHeaders };
       let payload;
-      if (body) {
+      if (body instanceof FormData) payload = body; // multipart (fetch sets the boundary)
+      else if (body) {
         headers["content-type"] = json ? "application/json" : "application/x-www-form-urlencoded";
         payload = json ? JSON.stringify(body) : new URLSearchParams(body).toString();
       }
@@ -51,7 +56,12 @@ const check = async (kind, name, fn) => {
       for (const c of res.headers.getSetCookie()) if (c.startsWith("connect.sid=")) cookie = c.split(";")[0];
       return { status: res.status, location: res.headers.get("location"), text: await res.text(), headers: res.headers };
     };
-    return { get: (p) => req("GET", p), post: (p, b, json) => req("POST", p, b, json) };
+    return {
+      get: (p, headers) => req("GET", p, null, false, headers),
+      post: (p, b, json) => req("POST", p, b, json),
+      // as if the browser followed a link from another site
+      crossSite: (p) => req("GET", p, null, false, { "sec-fetch-site": "cross-site" }),
+    };
   };
   let n = 0;
   const signup = async (extra = {}) => {
@@ -224,6 +234,66 @@ const check = async (kind, name, fn) => {
   await check("attack", "GET /user crashes (undefined refreshSession)", async () => {
     const res = await client().get("/user");
     return { ok: res.status !== 500, detail: `status ${res.status}` };
+  });
+
+  // ---------- second pass: link actions, live prices, admin ----------
+  await check("attack", "a link on another site adds to a shopper's cart", async () => {
+    const H = await signup();
+    const amp = await product("Desktop Headphone Amplifier");
+    const res = await H.c.crossSite(`/add-to-cart/${amp._id}`);
+    const cross = ((await cartOf(H.id)) || { products: [] }).products.length;
+    await H.c.get(`/add-to-cart/${amp._id}`, { "sec-fetch-site": "same-origin" });
+    const same = (await cartOf(H.id)).products.length;
+    return { ok: cross === 0 && same === 1, detail: `cross-site ${res.status} -> ${cross} item(s); on the site -> ${same}` };
+  });
+  await check("attack", "price changed while the item sits in the cart (old price charged)", async () => {
+    const I = await signup();
+    await addAddress(I);
+    const metal = await product("Metal In Ear Earphones"); // 1,799, no offers
+    await I.c.get(`/add-to-cart/${metal._id}`);
+    await Product.updateOne({ _id: metal._id }, { price: 2499 }); // admin raises the price
+    const page = await I.c.get("/cart");
+    await I.c.post(`/user/placeOrder/${I.id}`, { selectedAddressIndex: "0", paymentMethod: "COD", paymentOption: "withoutWallet" });
+    const o = await Order.findOne({ user: I.id }).sort({ _id: -1 });
+    await Product.updateOne({ _id: metal._id }, { price: 1799 });
+    const shown = /2,?499/.test(page.text);
+    return { ok: shown && o.cart.totalAmount === 2499, detail: `cart shows new price: ${shown}; order total ${o.cart.totalAmount}` };
+  });
+  const admin = client();
+  await check("works", "admin signs in and opens the products page", async () => {
+    const login = await admin.post("/adminlogin", { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD });
+    const page = await admin.get("/admin/products");
+    return { ok: login.status === 302 && page.status === 200 && page.text.includes("Wireless Earbuds Pro"), detail: `login ${login.status}, products ${page.status}` };
+  });
+  await check("attack", "a link on another site makes the signed-in admin delete a product", async () => {
+    const throwaway = await Product.create({ title: "E2E throwaway", category: red.category, price: 100, description: "x", images: ["x.jpg"], stock: 1 });
+    const res = await admin.crossSite(`/product/delete/${throwaway._id}`);
+    const kept = await Product.exists({ _id: throwaway._id });
+    await admin.get(`/product/delete/${throwaway._id}`, { "sec-fetch-site": "same-origin" });
+    const goneAfterRealClick = !(await Product.exists({ _id: throwaway._id }));
+    return { ok: Boolean(kept) && goneAfterRealClick, detail: `cross-site ${res.status} kept=${Boolean(kept)}; admin's own click deletes=${goneAfterRealClick}` };
+  });
+  await check("attack", "upload a banner image without signing in", async () => {
+    const fs = require("node:fs");
+    const dir = path.join(repo, "uploads"); // where the admin upload middleware stores files
+    const filesIn = () => fs.readdirSync(dir).filter((f) => fs.statSync(path.join(dir, f)).isFile());
+    if (fs.existsSync(path.join(dir, "evil.jpg"))) fs.unlinkSync(path.join(dir, "evil.jpg")); // leftover from an old run
+    const before = new Set(filesIn());
+    const form = new FormData();
+    form.append("heading", "x");
+    form.append("images", new Blob([fs.readFileSync(path.join(dir, "carousel", "banner-speaker.jpg"))], { type: "image/jpeg" }), "evil.jpg");
+    await client().post("/admin/carousel/add", form);
+    const stored = filesIn().filter((f) => !before.has(f));
+    const added = stored.length;
+    for (const f of stored) fs.unlinkSync(path.join(dir, f)); // clean up if anything was stored
+    return { ok: added === 0, detail: `${added} file(s) stored for a signed-out visitor` };
+  });
+  await check("attack", "admin sets an offer bigger than the price (free product)", async () => {
+    let refused = false;
+    try { await Product.create({ title: "E2E offer", category: red.category, price: 100, offerprice: 150, description: "x", images: ["x.jpg"], stock: 1 }); }
+    catch (e) { refused = /more than the price/.test(e.message); }
+    await Product.deleteOne({ title: "E2E offer" });
+    return { ok: refused, detail: refused ? "refused" : "saved" };
   });
 
   // ---------- report ----------

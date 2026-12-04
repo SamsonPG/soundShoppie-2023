@@ -1,3 +1,4 @@
+const path = require("path");
 const express = require("express");
 const adminRouter = express.Router();
 const User = require("../models/users");
@@ -13,6 +14,8 @@ const multer = require("multer");
 const orderController = require("../controller/orderController");
 const salesController = require("../controller/salesController");
 const { adminLoginVerify } = require("../middlewares/middlewares");
+const sameSiteOnly = require("../middlewares/sameSiteOnly");
+const { tooManyAttempts, recordFailure, recordSuccess } = require("../middlewares/loginLimiter");
 const { generateGraphData } = require("../controller/chartController");
 const chartController = require("../controller/chartController");
 const quotes = require("inspirational-quotes");
@@ -28,15 +31,16 @@ const storage = multer.diskStorage({
     cb(null, "uploads/");
   },
   filename: function (req, file, cb) {
-    // Define the filename for uploaded files
-    cb(null, file.originalname);
+    // A random name the server picks (same extension). The uploader's own file name could
+    // overwrite another file in uploads/ or clash with an upload running at the same time.
+    cb(null, `${Date.now()}-${require("crypto").randomUUID()}${path.extname(file.originalname).toLowerCase()}`);
   },
 });
 
 const upload = multer({ storage: storage, ...require("../middlewares/uploadLimits") });
 
 // Delete user route
-adminRouter.get("/delete/:id", adminLoginVerify, userController.deleteUser);
+adminRouter.get("/delete/:id", sameSiteOnly, adminLoginVerify, userController.deleteUser);
 
 // Block user route
 adminRouter.post("/block/:id", adminLoginVerify, userController.blockUser);
@@ -68,7 +72,7 @@ adminRouter.post("/category/update/:id", adminLoginVerify, categoryController.up
 
 // Delete category route
 adminRouter.get(
-  "/category/delete/:id",
+  "/category/delete/:id", sameSiteOnly,
   adminLoginVerify,
   categoryController.deleteCategory
 );
@@ -114,7 +118,7 @@ adminRouter.post(
 
 // Delete product route
 adminRouter.get(
-  "/product/delete/:id",
+  "/product/delete/:id", sameSiteOnly,
   adminLoginVerify,
   productController.deleteProduct
 );
@@ -168,16 +172,22 @@ adminRouter.get("/graphdata", adminLoginVerify, async (req, res) => {
 
 adminRouter.post("/adminlogin", async (req, res) => {
   try {
+    if (tooManyAttempts(req)) {
+      return res.status(429).render("admin/admin_login", { msg: "Too many wrong passwords. Try again in 15 minutes." });
+    }
     const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
     const password = typeof req.body.password === "string" ? req.body.password : "";
     const admin = email ? await Admin.findOne({ email }) : null;
     // Passwords are bcrypt hashes now (scripts/seed.js); they used to be compared as plain text.
     const ok = admin && password && (await bcrypt.compare(password, admin.password));
     if (!ok) {
+      recordFailure(req);
       return res.render("admin/admin_login", { msg: "Invalid Entry" });
     }
+    recordSuccess(req);
 
-    // Keep only the id and email in the session, never the password hash.
+    // Fresh session id at sign-in; keep only the id and email in it, never the password hash.
+    await new Promise((resolve, reject) => req.session.regenerate((e) => (e ? reject(e) : resolve())));
     req.session.admin = { _id: admin._id, email: admin.email };
     res.redirect("/admin"); // redirect to the admin panel
   } catch (error) {
@@ -222,7 +232,7 @@ adminRouter.post(
   orderController.adminEditOrder
 );
 adminRouter.get(
-  "/admin/order/delete/:orderId",
+  "/admin/order/delete/:orderId", sameSiteOnly,
   adminLoginVerify,
   orderController.adminDeleteOrder
 );
@@ -284,7 +294,7 @@ adminRouter.post("/coupon/update/:id", adminLoginVerify, couponController.update
 
 // Delete coupon route
 adminRouter.get(
-  "/coupon/delete/:id",
+  "/coupon/delete/:id", sameSiteOnly,
   adminLoginVerify,
   couponController.deleteCoupon
 );
@@ -292,8 +302,8 @@ adminRouter.get(
 // Add Carousel with image upload
 adminRouter.post(
   "/admin/carousel/add",
+  adminLoginVerify, // before the upload: it used to store files from people who weren't signed in
   upload.array("images"),
-  adminLoginVerify,
   mediaController.addCarousel
 );
 adminRouter.get(
@@ -325,7 +335,7 @@ adminRouter.post(
   mediaController.updateCarousel
 );
 adminRouter.get(
-  "/carousel/delete/:id",
+  "/carousel/delete/:id", sameSiteOnly,
   adminLoginVerify,
   mediaController.deleteCarousel
 );

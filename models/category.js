@@ -16,6 +16,9 @@ const categorySchema = new mongoose.Schema({
   offerpercentage: {
     type: Number,
     default: 0.0,
+    // Over 100% made every product in the category free (or worse).
+    min: [0, "Offer can't be negative"],
+    max: [90, "A category offer can be at most 90%"],
   },
   status: {
     type: String,
