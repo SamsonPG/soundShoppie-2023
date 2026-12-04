@@ -1,0 +1,240 @@
+// End-to-end run of SoundShoppie against a throwaway in-memory MongoDB on localhost.
+// Signs up test shoppers, uses the real cart/wishlist/address/checkout routes, then tries each
+// attack found in the Dec 2026 review and prints WORKS / SAFE, or BROKEN / VULNERABLE.
+// Run: npm run test:e2e   (first run downloads a MongoDB binary; exits 1 if any check fails)
+const http = require("node:http");
+const path = require("node:path");
+const { MongoMemoryServer } = require("mongodb-memory-server");
+
+const repo = path.resolve(__dirname, "..");
+process.chdir(repo); // uploads/ is resolved from the working folder
+const r = (m) => require(path.join(repo, m));
+process.env.NODE_ENV = "development"; // plain http: cookies without the Secure flag
+process.env.SESSION_SECRET = "e2e-session-secret";
+// Text-message handlers switch on only with Twilio settings. The reset step never calls Twilio,
+// so dummy values are enough to exercise it.
+process.env.TWILIO_ACCOUNT_SID = "AC00000000000000000000000000000000";
+process.env.TWILIO_AUTH_TOKEN = "e2e";
+process.env.TWILIO_SERVICE_SID = "VA00000000000000000000000000000000";
+
+const results = [];
+const record = (kind, name, ok, detail = "") => results.push({ kind, name, ok, detail });
+const check = async (kind, name, fn) => {
+  try { const { ok, detail } = await fn(); record(kind, name, ok, detail); }
+  catch (e) { record(kind, name, false, "ERROR " + e.message); }
+};
+
+(async () => {
+  const mongod = await MongoMemoryServer.create();
+  process.env.DB_URI = mongod.getUri("soundshoppie");
+  const app = r("app.js");
+  const mongoose = r("node_modules/mongoose");
+  await mongoose.connect(process.env.DB_URI);
+  await r("scripts/seed.js").seedDemo();
+  const [User, Product, Cart, Order, Wallet, Coupon, Wishlist] =
+    ["users", "product", "cart", "order", "wallet", "coupon", "wishlist"].map((m) => r("models/" + m));
+  const bcrypt = r("node_modules/bcryptjs");
+  const server = http.createServer(app);
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  const client = () => {
+    let cookie = "";
+    const req = async (method, p, body, json) => {
+      const headers = cookie ? { cookie } : {};
+      let payload;
+      if (body) {
+        headers["content-type"] = json ? "application/json" : "application/x-www-form-urlencoded";
+        payload = json ? JSON.stringify(body) : new URLSearchParams(body).toString();
+      }
+      const res = await fetch(base + p, { method, headers, body: payload, redirect: "manual" });
+      for (const c of res.headers.getSetCookie()) if (c.startsWith("connect.sid=")) cookie = c.split(";")[0];
+      return { status: res.status, location: res.headers.get("location"), text: await res.text(), headers: res.headers };
+    };
+    return { get: (p) => req("GET", p), post: (p, b, json) => req("POST", p, b, json) };
+  };
+  let n = 0;
+  const signup = async (extra = {}) => {
+    n++;
+    const c = client();
+    const u = { name: `Shopper ${n}`, email: `shopper${n}@e2e.test`, mobile: `90000000${String(n).padStart(2, "0")}`, password: `pass-${n}-long-enough`, ...extra };
+    await c.post("/homeadd", u);
+    const doc = await User.findOne({ email: u.email });
+    return { c, u, id: String(doc._id) };
+  };
+  const product = (title) => Product.findOne({ title });
+  const cartOf = (id) => Cart.findOne({ user: id });
+  const addAddress = (s) => s.c.post(`/user/address/${s.id}`, { addressIndex: "0", houseName: "House 1", street: "Main St", village: "Town", district: "Thrissur", state: "Kerala", pincode: "680001" });
+  const walletBalance = async (id) => (await Wallet.find({ owner: id })).reduce((t, w) => t + w.balance, 0);
+
+  // ---------- functional: the signed-in shop works ----------
+  const A = await signup();
+  await check("works", "sign up (email) creates the account and signs in", async () => {
+    const res = await A.c.get("/userHome");
+    return { ok: res.status === 200 && res.text.includes("/userlogout"), detail: `GET /userHome ${res.status}` };
+  });
+  await check("works", "log out, then log in with email + password", async () => {
+    await A.c.get("/userlogout");
+    const login = await A.c.post("/login", { email: A.u.email, password: A.u.password });
+    const home = await A.c.get("/userHome");
+    return { ok: login.status === 302 && home.status === 200, detail: `login ${login.status} -> home ${home.status}` };
+  });
+  const red = await product("Red On Ear Wired Headphones");
+  const pro = await product("Wireless Earbuds Pro");
+  await check("works", "add to cart, +, -, cart page shows the item", async () => {
+    await A.c.get(`/add-to-cart/${red._id}`);
+    const line = (await cartOf(A.id)).products[0];
+    await A.c.get(`/cart/increment/${line._id}`);
+    const q2 = (await cartOf(A.id)).products[0].quantity;
+    await A.c.get(`/cart/decrement/${line._id}`);
+    const q1 = (await cartOf(A.id)).products[0].quantity;
+    const page = await A.c.get("/cart");
+    return { ok: q2 === 2 && q1 === 1 && page.status === 200 && page.text.includes(red.title), detail: `qty 2->${q2}, 1->${q1}, page ${page.status}` };
+  });
+  await check("works", "wishlist add, view, remove", async () => {
+    await A.c.get(`/add-to-wishlist/${pro._id}`);
+    const view = await A.c.get("/wishlist");
+    await A.c.get("/delete-wishlist-item/0");
+    const after = await Wishlist.findOne({ user: A.id });
+    return { ok: view.text.includes(pro.title) && after.products.length === 0, detail: `listed=${view.text.includes(pro.title)} left=${after.products.length}` };
+  });
+  await check("works", "add an address, checkout page loads", async () => {
+    await addAddress(A);
+    const page = await A.c.get(`/user/checkOut/${A.id}`);
+    const u = await User.findById(A.id);
+    return { ok: u.addresses.length === 1 && page.status === 200, detail: `addresses=${u.addresses.length} checkout ${page.status}` };
+  });
+  await check("works", "cash-on-delivery order is placed and the cart empties", async () => {
+    const res = await A.c.post(`/user/placeOrder/${A.id}`, { selectedAddressIndex: "0", paymentMethod: "COD", paymentOption: "withoutWallet" });
+    const o = await Order.findOne({ user: A.id }).sort({ _id: -1 });
+    const cart = await cartOf(A.id);
+    return { ok: res.status === 200 && o && o.paymentMethod === "COD" && cart.products.length === 0, detail: `status ${res.status}, order ${o && o.paymentMethod}/${o && o.paymentStatus}, cart ${cart.products.length}` };
+  });
+
+  // ---------- attacks: each should be SAFE ----------
+  await check("attack", "COD form posted as 'Razorpay' becomes a paid online order", async () => {
+    await A.c.get(`/add-to-cart/${red._id}`);
+    await A.c.post(`/user/placeOrder/${A.id}`, { selectedAddressIndex: "0", paymentMethod: "Razorpay", paymentOption: "withoutWallet" });
+    const o = await Order.findOne({ user: A.id }).sort({ _id: -1 });
+    const vuln = o.paymentMethod === "Razorpay" && o.paymentStatus === "success";
+    return { ok: !vuln, detail: `saved as ${o.paymentMethod}/${o.paymentStatus}` };
+  });
+  await check("attack", "cancel an order after it was delivered (keep goods + refund)", async () => {
+    const o = await Order.findOne({ user: A.id }).sort({ _id: -1 });
+    await Order.updateOne({ _id: o._id }, { orderStatus: "Delivered" });
+    const res = await A.c.post(`/user/order/update/${o._id}`, { orderStatus: "Cancel" }, true);
+    const after = await Order.findById(o._id);
+    return { ok: after.orderStatus === "Delivered", detail: `response ${res.text.slice(0, 40)}, status now ${after.orderStatus}` };
+  });
+  await check("attack", "refund pays back more than was paid (coupon) / twice (parallel page loads)", async () => {
+    const B = await signup();
+    await addAddress(B);
+    const u = await User.findById(B.id);
+    const o = await Order.create({
+      user: B.id, userName: u.name, mobile: u.mobile, address: u.addresses[0], orderStatus: "Processing", reason: "",
+      paymentMethod: "Razorpay", paymentStatus: "success",
+      cart: { products: [{ product: pro._id, quantity: 1, finalprice: 10000 }], totalAmount: 10000, coupon: { code: "X", discount: 2000 }, deductedTotalAmount: 8000, walletAmount: 0, newWalletBalance: 0, paymentOption: "withoutWallet" },
+    });
+    await B.c.post(`/user/order/update/${o._id}`, { orderStatus: "Cancel" }, true);
+    await Promise.all([1, 2, 3, 4].map(() => B.c.get(`/user/oders/${B.id}`)));
+    const bal = await walletBalance(B.id);
+    return { ok: bal === 8000, detail: `paid 8000, wallet credited ${bal}` };
+  });
+  await check("attack", "apply a big coupon, then shrink the cart (coupon > half the order)", async () => {
+    const C = await signup();
+    await addAddress(C);
+    await Coupon.create({ code: "BIG5000", discount: 5000, status: "active", startingDate: new Date(Date.now() - 864e5), expiryDate: new Date(Date.now() + 864e5) });
+    await C.c.get(`/add-to-cart/${pro._id}`); // 12,999
+    await C.c.post("/apply-coupon", { couponCode: "BIG5000" });
+    const applied = (await cartOf(C.id)).coupon.discount;
+    const line = (await cartOf(C.id)).products[0];
+    await C.c.get(`/add-to-cart/${red._id}`);
+    await C.c.get(`/cart/delete/${line._id}`); // only the 1,169 item is left
+    await C.c.post(`/user/placeOrder/${C.id}`, { selectedAddressIndex: "0", paymentMethod: "COD", paymentOption: "withoutWallet" });
+    const o = await Order.findOne({ user: C.id }).sort({ _id: -1 });
+    const total = o.cart.totalAmount, pay = o.cart.deductedTotalAmount;
+    return { ok: applied === 5000 && pay >= total / 2, detail: `coupon ${applied} on a ${total} order -> pays ${pay}` };
+  });
+  await check("attack", "reset someone's password with only their phone number (no code)", async () => {
+    const V = await signup();
+    const attacker = client();
+    await attacker.post("/otp/changePassword", { mobile: V.u.mobile, password: "attacker-chose-this" });
+    const v = await User.findById(V.id);
+    const taken = await bcrypt.compare("attacker-chose-this", v.password);
+    return { ok: !taken, detail: taken ? "password replaced" : "unchanged" };
+  });
+  await check("attack", "abandoned online payment + orders page adds stock back (inflation)", async () => {
+    const D = await signup();
+    await addAddress(D);
+    const before = (await product("Studio Wired Headphones")).stock;
+    const studio = await product("Studio Wired Headphones");
+    await D.c.get(`/add-to-cart/${studio._id}`); // reserves 1
+    const u = await User.findById(D.id);
+    await Order.create({ user: D.id, userName: u.name, mobile: u.mobile, address: u.addresses[0], orderStatus: "Processing", reason: "", paymentMethod: "Razorpay", paymentStatus: "failed", cart: { products: [{ product: studio._id, quantity: 1, finalprice: 3149 }], totalAmount: 3149, deductedTotalAmount: 3149, walletAmount: 0, newWalletBalance: 0, paymentOption: "withoutWallet" } });
+    await D.c.get(`/user/oders/${D.id}`);
+    const after = (await product("Studio Wired Headphones")).stock;
+    return { ok: after === before - 1, detail: `stock ${before} -> ${after} with 1 still in the cart` };
+  });
+  await check("attack", "wallet disappears after renaming the account", async () => {
+    const E = await signup();
+    await E.c.get("/cart"); // creates the wallet
+    await Wallet.updateOne({ owner: E.id }, { balance: 500 });
+    await E.c.post(`/update-user-info/${E.id}`, { name: "Renamed Shopper", email: E.u.email, mobile: E.u.mobile });
+    const page = await E.c.get("/cart");
+    const wallets = await Wallet.countDocuments({ owner: E.id });
+    return { ok: wallets === 1, detail: `${wallets} wallet(s) after rename` };
+  });
+  await check("attack", "one shopper reserves a product's whole stock (+ clicked 30 times)", async () => {
+    const F = await signup();
+    const amp = await product("Desktop Headphone Amplifier");
+    await F.c.get(`/add-to-cart/${amp._id}`);
+    const line = (await cartOf(F.id)).products[0];
+    for (let i = 0; i < 30; i++) await F.c.get(`/cart/increment/${line._id}`);
+    const q = (await cartOf(F.id)).products[0].quantity;
+    const left = (await product("Desktop Headphone Amplifier")).stock;
+    return { ok: q <= 5, detail: `quantity ${q}, stock left ${left}` };
+  });
+  await check("attack", "session store keeps the password hash", async () => {
+    const docs = await mongoose.connection.db.collection("sessions").find().toArray();
+    // connect-mongo stores each session as a JSON string
+    const leaked = docs.filter((d) => /"password":"\$2/.test(typeof d.session === "string" ? d.session : JSON.stringify(d.session))).length;
+    return { ok: leaked === 0, detail: `${leaked} of ${docs.length} sessions hold a bcrypt hash` };
+  });
+  await check("attack", "unlimited password guesses", async () => {
+    const G = await signup();
+    const guesser = client();
+    let blocked = false;
+    for (let i = 0; i < 12; i++) {
+      const res = await guesser.post("/login", { email: G.u.email, password: "wrong-" + i });
+      if (res.status === 429 || /too many/i.test(res.text)) { blocked = true; break; }
+    }
+    return { ok: blocked, detail: blocked ? "blocked after repeated failures" : "12 wrong guesses, never slowed down" };
+  });
+  await check("attack", "search box takes a raw regular expression", async () => {
+    const res = await client().get("/search?q=" + encodeURIComponent("("));
+    const all = await client().get("/search?q=" + encodeURIComponent(".*"));
+    const n = JSON.parse(all.text).length;
+    return { ok: res.status === 200 && n === 0, detail: `'(' -> ${res.status}; '.*' matched ${n} products` };
+  });
+  await check("attack", "page can be framed by another site (clickjacking)", async () => {
+    const res = await client().get("/viewproducts");
+    const xfo = res.headers.get("x-frame-options"), nosniff = res.headers.get("x-content-type-options");
+    return { ok: Boolean(xfo) && nosniff === "nosniff", detail: `X-Frame-Options=${xfo} nosniff=${nosniff}` };
+  });
+  await check("attack", "GET /user crashes (undefined refreshSession)", async () => {
+    const res = await client().get("/user");
+    return { ok: res.status !== 500, detail: `status ${res.status}` };
+  });
+
+  // ---------- report ----------
+  for (const x of results) {
+    const tag = x.kind === "works" ? (x.ok ? "WORKS     " : "BROKEN    ") : (x.ok ? "SAFE      " : "VULNERABLE");
+    console.log(`${tag} ${x.name} — ${x.detail}`);
+  }
+  const passed = results.filter((x) => x.ok).length;
+  console.log(`\n${passed}/${results.length} passed`);
+  server.close();
+  await mongoose.disconnect();
+  await mongod.stop();
+  process.exit(passed === results.length ? 0 : 1);
+})().catch((e) => { console.error("E2E crashed:", e); process.exit(1); });

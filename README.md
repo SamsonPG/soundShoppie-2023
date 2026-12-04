@@ -19,7 +19,23 @@ A demo shop again: no real orders, no real money, Razorpay **test mode** only. B
 - logins were kept in server memory (lost on every restart, and a leak in production): sessions are now stored in MongoDB;
 - uploads had no type or size limit; outdated libraries had known vulnerabilities (`npm audit --omit=dev`: 0).
 
-`npm test` runs the regression tests (no database needed). Deploys to Render's free plan from `render.yaml`,
+A second review in December 2026 tried each flow as an attacker, against a real database, and fixed:
+
+- the cart page, coupons, search, the price-range filter and the admin sales report were broken: the
+  NoSQL-injection guard (`sanitizeFilter`) also disabled the `$lte`/`$in`/`$regex` filters the code itself writes;
+  those are now marked trusted, with user values forced to numbers or matched literally;
+- the cash-on-delivery form saved any payment method as already paid (post "Razorpay", then cancel for a wallet refund);
+- a delivered order could be cancelled for a refund, refunds paid back the list price (a coupon came back as wallet
+  money), and two page loads at once could refund twice: one shared, atomic settlement now refunds exactly what was paid;
+- applying a big coupon and then shrinking the cart made orders nearly free: a coupon covers at most half the order;
+- a password reset step accepted any phone number with no code (dormant: text-message login is off here);
+- stock: one shopper could reserve all of it, abandoned online payments added it back while still in a cart, and carts
+  never released it unless the shopper pressed Log out: max 5 per item, atomic stock updates, idle carts released;
+- sessions held the password hash and kept the pre-login session id; unlimited password guesses; no clickjacking or
+  MIME-sniffing headers; a wallet vanished after renaming the account; a regex search crashed on `(`.
+
+`npm test` runs the regression tests (no database needed); `npm run test:e2e` runs the shop end to end on a
+throwaway in-memory MongoDB (sign-up, cart, wishlist, checkout, and every attack above). Deploys to Render's free plan from `render.yaml`,
 with a free MongoDB Atlas database; settings are listed in `.env.example`. The 2023 product data could not be
 recovered, so the catalogue is rebuilt (`scripts/seed.js`, which upgrades a live catalogue in place).
 
