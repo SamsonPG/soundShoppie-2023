@@ -1118,13 +1118,10 @@ button.switch-month:hover {
   }
 }
 
-/* People who ask for less motion get a strip they can swipe instead. */
+/* People who ask for less motion still get the loop, slowed right down; hover or focus pauses it. */
 @media (prefers-reduced-motion: reduce) {
   .scroll-content {
-    animation: none;
-  }
-  .scroll-container2 {
-    overflow-x: auto;
+    animation-duration: calc(var(--marquee-duration, 120s) * 2.5);
   }
 }
 
