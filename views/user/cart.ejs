@@ -131,13 +131,14 @@
             deductedTotalAmount %>
           </h4>
         </div>
-      </div>      <div class="admin-tables">
-       
-
+      </div>
+      <%# The coupon card only when it has something to say: an applied coupon, coupons that fit this
+          cart, or unused coupons a bigger cart would unlock (cartController sets couponsToUnlock). %>
+      <% if (cart.coupon.code || (eligibleCoupons && eligibleCoupons.length) || locals.couponsToUnlock) { %>
+      <div class="admin-tables">
         <% if (cart.coupon.code) { %>
           <p>Coupon already applied...</p>
         <% } else { %>
-      
           <% if (!eligibleCoupons || eligibleCoupons.length === 0 ) { %>
             <p>Add a little more to the cart to unlock more coupons...</p>
           <% } else { %>
@@ -164,9 +165,8 @@
             </div>
           <% } %>
           <% } %>
-        
-       
       </div>
+      <% } %>
      
     </div>
 

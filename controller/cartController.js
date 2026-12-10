@@ -60,8 +60,10 @@ const renderCartPage = async (req, res) => {
 
     // Retrieve active coupons with discount <= totalAmount/2
     let eligibleCoupons = [];
+    let couponsToUnlock = 0; // unused active coupons a bigger cart would unlock: the "add a little more" hint
     if (!couponCode) {
       eligibleCoupons = await couponsforCart(userId, totalAmount);
+      if (!eligibleCoupons.length) couponsToUnlock = (await couponsforCart(userId, Infinity)).length;
     }
 
     // Apply the coupon discount if a coupon is applied
@@ -105,6 +107,7 @@ const renderCartPage = async (req, res) => {
       walletAmount: walletAmount,
       newWalletBalance: newWalletBalance,
       eligibleCoupons: eligibleCoupons,
+      couponsToUnlock,
       message: req.query.message,
       title: "User Cart",
     });

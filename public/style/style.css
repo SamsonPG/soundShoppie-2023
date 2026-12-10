@@ -2063,3 +2063,23 @@ body.site > .my-container.fill-window > .site-footer {
 
 /* SweetAlert2: dark text on the brand yellow (white on #c9bc43 is ~2:1, unreadable). */
 .swal2-popup .swal2-styled.swal2-confirm { color: #212529; }
+
+/* Heart on each product card: filled red = in the Fav list, outline = not yet. */
+.card-heart {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  color: #e11d48;
+  font-size: 17px;
+  text-decoration: none;
+}
+.card-heart:hover,
+.card-heart:focus-visible { color: #be123c; transform: scale(1.08); }

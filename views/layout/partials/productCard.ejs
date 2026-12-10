@@ -1,8 +1,11 @@
 <%# One product card for every product grid. Needs: product, categories (and app.locals.finalPrice). %>
 <% const cardCategory = product.category && categories.find((c) => c._id.toString() === product.category.toString());
    const cardOffer = cardCategory && cardCategory.status === "active" && cardCategory.offerpercentage > 0 ? cardCategory.offerpercentage : 0;
-   const cardPrice = finalPrice(product, cardCategory); %>
+   const cardPrice = finalPrice(product, cardCategory);
+   const inFav = (locals.wishlistIds || []).includes(String(product._id)); %>
 <div class="product-card m-2">
+  <a class="card-heart" href="<%= !locals.user ? '/login.' : inFav ? '/wishlist' : '/add-to-wishlist/' + product._id %>"
+     title="<%= inFav ? 'In your Fav list' : 'Add to Fav' %>" aria-label="<%= inFav ? 'In your Fav list' : 'Add to Fav' %>: <%= product.title %>"><i class="fa-<%= inFav ? 'solid' : 'regular' %> fa-heart" aria-hidden="true"></i></a>
   <a class="image-container d-block" href="/productDetails/<%= product._id %>" tabindex="-1" aria-hidden="true">
     <% if (cardOffer) { %>
     <div><span class="badge rounded-pill badge-notification bg-danger"><div><div class="m-1"><%= cardOffer %> %</div><div class="m-1">off</div></div></span></div>

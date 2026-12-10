@@ -148,7 +148,8 @@ id="sidebar"
             <div class="product-head">
               <h1 class="card-title h3"><%= product.title %></h1>
               <div class="product-actions">
-                <a class="heart" href="<%= locals.user ? '/add-to-wishlist/' + product._id : '/login.' %>" aria-label="Add to wishlist" title="Add to wishlist"><i class="fa-solid fa-heart" style="color: #ff0000;"></i></a>
+                <% const inFav = (locals.wishlistIds || []).includes(String(product._id)); %>
+                <a class="heart" href="<%= !locals.user ? '/login.' : inFav ? '/wishlist' : '/add-to-wishlist/' + product._id %>" aria-label="<%= inFav ? 'In your Fav list' : 'Add to Fav' %>" title="<%= inFav ? 'In your Fav list' : 'Add to Fav' %>"><i class="fa-<%= inFav ? 'solid' : 'regular' %> fa-heart" style="color: #e11d48;" aria-hidden="true"></i></a>
                 <button type="button" class="heart" onclick="copyCurrentUrl()" aria-label="Copy a link to this product" title="Copy link"><i class="fa-solid fa-square-share-nodes" style="color: #000000;"></i></button>
               </div>
             </div>

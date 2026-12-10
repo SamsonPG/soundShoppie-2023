@@ -25,7 +25,7 @@ const step = async (name, fn) => { try { const [p, d] = await fn(); ok(name, p, 
   await mongoose.connect(process.env.DB_URI);
   await R("scripts/seed.js").seedDemo();
   await R("scripts/seed.js").ensureAdmin();
-  const [User, Product, Cart, Order] = ["users", "product", "cart", "order"].map((m) => R("models/" + m));
+  const [User, Product, Cart, Order, Coupon] = ["users", "product", "cart", "order", "coupon"].map((m) => R("models/" + m));
   const server = http.createServer(app);
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const B = `http://127.0.0.1:${server.address().port}`;
@@ -88,6 +88,37 @@ const step = async (name, fn) => { try { const [p, d] = await fn(); ok(name, p, 
     const favAfter = await p.$eval('a[href="/wishlist"] .badge', (b) => b.textContent.trim());
     const okAll = avatar.w > 0 && avatar.src.startsWith("/userimage/") && afterWipe.status() === 200 && /jpeg/.test(afterWipe.headers()["content-type"]) && before.add === "Add Address" && nav.title === "Dialog Check" && nav.shown !== nav.title && before.fav === "0" && favAfter === "1";
     return [okAll, `avatar ${avatar.w}px, after disk wipe ${afterWipe.status()}, button "${before.add}", name "${nav.shown}" title "${nav.title}", Fav ${before.fav} → ${favAfter}`];
+  });
+
+  await step("hearts: filled for a Fav product, outline for the rest (cards and product page)", async () => {
+    await p.goto(B + "/viewproducts");
+    const cards = await p.evaluate((id) => [...document.querySelectorAll(".product-card")].map((c) => ({
+      mine: !!c.querySelector(`a[href="/productDetails/${id}"]`),
+      solid: !!c.querySelector(".card-heart .fa-solid.fa-heart"), regular: !!c.querySelector(".card-heart .fa-regular.fa-heart"),
+    })), String(prod._id));
+    const mine = cards.find((c) => c.mine), others = cards.filter((c) => !c.mine);
+    await p.goto(`${B}/productDetails/${prod._id}`);
+    const pageSolid = await p.evaluate(() => !!document.querySelector(".product-actions .heart .fa-solid.fa-heart"));
+    const other = await Product.findOne({ _id: R("node_modules/mongoose").trusted({ $ne: prod._id }) });
+    await p.goto(`${B}/productDetails/${other._id}`);
+    const otherOutline = await p.evaluate(() => !!document.querySelector(".product-actions .heart .fa-regular.fa-heart"));
+    return [mine && mine.solid && others.length > 0 && others.every((c) => c.regular) && pageSolid && otherOutline,
+      `Fav card filled ${mine && mine.solid}, ${others.filter((c) => c.regular).length}/${others.length} other cards outline, product page filled ${pageSolid}, other product page outline ${otherOutline}`];
+  });
+
+  await step("coupon hint only when a coupon is waiting to be unlocked", async () => {
+    await p.request.get(`${B}/add-to-cart/${prod._id}`);
+    const cartText = async () => { await p.goto(B + "/cart"); const t = await p.evaluate(() => document.body.innerText); return { hint: /unlock more coupons/.test(t), list: /Available Coupons/.test(t) }; };
+    const day = 864e5, from = new Date(Date.now() - day), to = new Date(Date.now() + 30 * day);
+    await Coupon.deleteMany({});
+    const none = await cartText();
+    await Coupon.create({ code: "BIG99", discount: 99999, startingDate: from, expiryDate: to, status: "active" });
+    const locked = await cartText();
+    await Coupon.create({ code: "SML1", discount: 100, startingDate: from, expiryDate: to, status: "active" });
+    const fits = await cartText();
+    await Coupon.deleteMany({});
+    return [!none.hint && !none.list && locked.hint && !locked.list && fits.list && !fits.hint,
+      `no coupons: hint ${none.hint}; only one needing a bigger cart: hint ${locked.hint}; one that fits: list ${fits.list}, hint ${fits.hint}`];
   });
 
   await step("cart delete: No keeps the item, Yes removes it", async () => {

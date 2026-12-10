@@ -105,15 +105,16 @@ app.use("/uploads", express.static("uploads"));
 // Admin-uploaded images whose file a Render restart wiped: served from MongoDB.
 app.get("/uploads/:folder/:name", require("./utils/storedImages").serveStoredImage);
 
-// Fav badge in the navbar (like the cart count): wishlist size for signed-in pages, including
-// pages rendered as the answer to a form POST (order placed, sign-up). After the static files,
-// so images and scripts don't each cost a query.
+// Fav badge in the navbar (like the cart count) and filled/outline hearts on product cards:
+// the signed-in shopper's wishlist, for every page including ones rendered as the answer to a
+// form POST (order placed, sign-up). After the static files, so images don't each cost a query.
 const Wishlist = require("./models/wishlist");
 app.use(async (req, res, next) => {
   if (req.session.user) {
     try {
       const list = await Wishlist.findOne({ user: req.session.user._id }, { products: 1 }).lean();
       res.locals.wishlistCount = list ? list.products.length : 0;
+      res.locals.wishlistIds = list ? list.products.map((p) => String(p.product)) : [];
     } catch (e) {
       // the badge is optional; never fail the page over it
     }
