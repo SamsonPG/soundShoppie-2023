@@ -72,21 +72,16 @@
             <h3 class="card-title">Update User Profile</h3>
             <div class="mb-3">
               <div class="profile-picture-preview">
-                <% if (user.image) { %>
+                <%# Photo lives in MongoDB (/userimage); the default shows when there is none or it fails to load. %>
                 <img
-                  src="/uploads/user/<%= user.image
-                %>"
+                  src="<%= user.image ? '/userimage/' + user.image : '/public/images/default-avatar.svg' %>"
+                  onerror="this.onerror=null;this.src='/public/images/default-avatar.svg'"
                   alt="Profile Picture"
                   class="profile-picture rounded-circle"
-                  height="250px"
-                  width="250px"
-                  fit="cover"
+                  height="250"
+                  width="250"
+                  style="object-fit: cover"
                 />
-                <% } else { %>
-                <div class="default-profile-picture">
-                  <i class="fas fa-user"></i>
-                </div>
-                <% } %>
               </div>
             </div>
 

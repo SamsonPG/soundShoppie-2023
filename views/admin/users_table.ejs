@@ -53,7 +53,7 @@
                     <td>
                       <% if (row.image) { %>
                       <img
-                        src="/uploads/user/<%= row.image %>"
+                        src="/userimage/<%= row.image %>" onerror="this.onerror=null;this.src='/public/images/default-avatar.svg'"
                         height="22"
                         width="22"
                         alt="User Image"
@@ -62,7 +62,7 @@
                       />
                       <% } else { %>
                       <img
-                        src="/public/images/default-avatar.jpeg"
+                        src="/public/images/default-avatar.svg"
                         height="22"
                         width="22"
                         alt="Default Avatar"

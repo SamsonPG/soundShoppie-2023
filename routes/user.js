@@ -111,7 +111,7 @@ userRouter.get("/userimage/:image", async (req, res) => {
   }
   const file = path.join(__dirname, "..", "uploads", "user", image);
   if (fs.existsSync(file)) return res.sendFile(file);
-  res.redirect("/public/images/default-avatar.jpeg");
+  res.redirect("/public/images/default-avatar.svg");
 });
 
 userRouter.get(

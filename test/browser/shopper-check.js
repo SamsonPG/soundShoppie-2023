@@ -86,8 +86,29 @@ const step = async (name, fn) => { try { const [p, d] = await fn(); ok(name, p, 
     await p.goto(`${B}/add-to-wishlist/${prod._id}`);
     await p.goto(B + "/userProfile");
     const favAfter = await p.$eval('a[href="/wishlist"] .badge', (b) => b.textContent.trim());
-    const okAll = avatar.w > 0 && avatar.src.startsWith("/userimage/") && afterWipe.status() === 200 && /jpeg/.test(afterWipe.headers()["content-type"]) && before.add === "Add Address" && nav.title === "Dialog Check" && nav.shown !== nav.title && before.fav === "0" && favAfter === "1";
-    return [okAll, `avatar ${avatar.w}px, after disk wipe ${afterWipe.status()}, button "${before.add}", name "${nav.shown}" title "${nav.title}", Fav ${before.fav} → ${favAfter}`];
+    // The big photo on the profile and edit-profile pages must also come from the DB, after the wipe.
+    const bigPhoto = async () => p.$eval(".profile-picture", (i) => ({ w: i.naturalWidth, src: i.getAttribute("src") }));
+    const profilePic = await bigPhoto();
+    await p.goto(`${B}/user/editProfile/${user._id}`);
+    const editPic = await bigPhoto();
+    const picsOk = [profilePic, editPic].every((x) => x.w >= 250 && x.src.startsWith("/userimage/"));
+    const okAll = picsOk && avatar.w > 0 && avatar.src.startsWith("/userimage/") && afterWipe.status() === 200 && /jpeg/.test(afterWipe.headers()["content-type"]) && before.add === "Add Address" && nav.title === "Dialog Check" && nav.shown !== nav.title && before.fav === "0" && favAfter === "1";
+    return [okAll, `avatar ${avatar.w}px, after disk wipe ${afterWipe.status()}, profile photo ${profilePic.w}px ${profilePic.src.split("/")[1]}, edit page ${editPic.w}px, button "${before.add}", name "${nav.shown}" title "${nav.title}", Fav ${before.fav} → ${favAfter}`];
+  });
+
+  await step("no photo or a broken one: the default avatar shows, never a broken image", async () => {
+    const photo = user.image;
+    await User.updateOne({ _id: user._id }, { $unset: { image: 1 } });
+    await p.goto(B + "/userProfile"); // the session still holds the old name, so the header tries it
+    const none = await p.$eval(".profile-picture", (i) => ({ w: i.naturalWidth, src: i.getAttribute("src") }));
+    await User.updateOne({ _id: user._id }, { $set: { image: photo } });
+    await p.goto(B + "/userProfile");
+    // A photo that fails to load (e.g. the DB is down): break the header and profile photos in place.
+    await p.evaluate(() => document.querySelectorAll('#navbarDropdownMenuLink img, .profile-picture').forEach((i) => { i.src = "/public/images/missing.jpg"; }));
+    await p.waitForTimeout(500);
+    const broken = await p.$$eval('#navbarDropdownMenuLink img, .profile-picture', (l) => l.map((i) => ({ w: i.naturalWidth, src: i.getAttribute("src") })));
+    const ok = none.w > 0 && none.src.endsWith("default-avatar.svg") && broken.length === 2 && broken.every((b) => b.w > 0 && b.src.endsWith("default-avatar.svg"));
+    return [ok, `no photo → ${none.src} (${none.w}px); broken photos → ${broken.map((b) => `${b.src.split("/").pop()} ${b.w}px`).join(", ")}`];
   });
 
   await step("hearts: filled for a Fav product, outline for the rest (cards and product page)", async () => {
