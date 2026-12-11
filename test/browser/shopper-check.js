@@ -96,6 +96,14 @@ const step = async (name, fn) => { try { const [p, d] = await fn(); ok(name, p, 
     return [okAll, `avatar ${avatar.w}px, after disk wipe ${afterWipe.status()}, profile photo ${profilePic.w}px ${profilePic.src.split("/")[1]}, edit page ${editPic.w}px, button "${before.add}", name "${nav.shown}" title "${nav.title}", Fav ${before.fav} → ${favAfter}`];
   });
 
+  await step("upload a new profile photo: the message says it worked (never \"[object Object]\")", async () => {
+    await p.goto(`${B}/user/editProfile/${user._id}`);
+    await p.setInputFiles('form#image input[name="image"]', path.join(ROOT, "public/images/855fa7e92a32c93d2e2935dc934e18e6.jpg"));
+    await Promise.all([p.waitForURL(/\/userProfile/), p.click('form#image button[type="submit"]')]);
+    const msg = await p.$eval("#msgs", (m) => ({ text: m.textContent.trim(), cls: m.className })).catch(() => null);
+    return [!!msg && msg.text === "Profile picture updated successfully!" && /alert-success/.test(msg.cls), `message: ${JSON.stringify(msg)}`];
+  });
+
   await step("no photo or a broken one: the default avatar shows, never a broken image", async () => {
     const photo = user.image;
     await User.updateOne({ _id: user._id }, { $unset: { image: 1 } });

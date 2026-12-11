@@ -10,7 +10,7 @@
           User Profile : <i><%= user.name %></i>
         </h3>
         <% if(message){ %>
-        <div id="msgs" class="alert text-center"><%= message %></div>
+        <div id="msgs" class="alert alert-<%= (typeof message === 'object' && message.type) || 'info' %> text-center"><%= typeof message === 'object' ? message.message : message %></div>
         <% } %>
       </div>
     </div>

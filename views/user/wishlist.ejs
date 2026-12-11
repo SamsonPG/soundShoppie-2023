@@ -49,7 +49,7 @@
     <div class="font-weight-bold"><%= wishlistLength %> items</div>
   </div>
   <% if (message) { %>
-  <div id="msgs" class="alert alert-info text-center"><%= message %></div>
+  <div id="msgs" class="alert alert-info text-center"><%= typeof message === 'object' ? message.message : message %></div>
   <% } %>
 
   <div class="wishlist-items admin-tables-wishlist">
