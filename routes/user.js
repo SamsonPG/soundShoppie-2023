@@ -186,6 +186,9 @@ userRouter.get("/signup.", refreshUserSession, (req, res) => {
   }
 });
 
+// The sign-in page has lived at "/login." since 2023 and every link uses it; a typed /login gets there too.
+userRouter.get("/login", (req, res) => res.redirect(301, "/login."));
+
 userRouter.get("/login.", refreshUserSession, (req, res) => {
   if (req.session.user && req.session.user.access !== "blocked") {
     // User session exists, redirect to userHome

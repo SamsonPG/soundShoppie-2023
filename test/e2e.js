@@ -97,6 +97,10 @@ const check = async (kind, name, fn) => {
       /image\/jpeg/.test(served.headers.get("content-type")) && gone.status === 302 && /default-avatar/.test(gone.location);
     return { ok, detail: `sign-up ${res.status}, ${u?.imageData?.length || 0}-byte photo in DB, on disk ${onDisk}, served ${served.status} ${served.headers.get("content-type")}, lost photo → ${gone.status} ${gone.location}` };
   });
+  await check("works", "a typed /login reaches the sign-in page", async () => {
+    const res = await client().get("/login");
+    return { ok: res.status === 301 && res.location === "/login.", detail: `/login → ${res.status} ${res.location}` };
+  });
   await check("works", "log out, then log in with email + password", async () => {
     await A.c.get("/userlogout");
     const login = await A.c.post("/login", { email: A.u.email, password: A.u.password });
