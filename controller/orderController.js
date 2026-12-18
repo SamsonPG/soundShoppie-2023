@@ -370,7 +370,7 @@ const adminDeleteOrder = async (req, res, next) => {
       await product.save();
     }
 
-    await Order.findByIdAndRemove(orderId);
+    await Order.findByIdAndDelete(orderId);
     res.redirect("/admin/orders"); // Redirect to the orders page or you can render a success message
   } catch (error) {
     res.redirect("/error"); // Redirect to an error page or you can render an error message
